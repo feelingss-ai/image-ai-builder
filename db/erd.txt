@@ -203,6 +203,19 @@ project_member
 id integer PK
 project_id integer FK >0- project.id
 user_id integer FK >0- user.id
+role text NULL
+
+
+project_invite
+--------------
+id integer PK
+project_id integer FK >0- project.id
+inviter_id integer FK >0- user.id
+invitee_id integer FK >0- user.id
+role text
+status text
+message text NULL
+respond_time integer NULL
 
 
 training_stats
@@ -364,6 +377,7 @@ label_b_id integer FK >0- label.id
 # label (1268, 843)
 # image_label (921, 771)
 # project_member (1223, 1096)
+# project_invite (1500, 1096)
 # training_stats (73, 1019)
 # image_bounding_box (1126, 979)
 # image_bounding_box_confirmation (1022, 1297)

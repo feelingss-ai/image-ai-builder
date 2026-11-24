@@ -202,6 +202,21 @@ export type ProjectMember = {
   project?: Project
   user_id: number
   user?: User
+  role: null | string
+}
+
+export type ProjectInvite = {
+  id?: null | number
+  project_id: number
+  project?: Project
+  inviter_id: number
+  inviter?: User
+  invitee_id: number
+  invitee?: User
+  role: string
+  status: string
+  message: null | string
+  respond_time: null | number
 }
 
 export type TrainingStats = {
@@ -382,6 +397,7 @@ export type DBProxy = {
   keypoint_template: KeypointTemplate[]
   image_label: ImageLabel[]
   project_member: ProjectMember[]
+  project_invite: ProjectInvite[]
   training_stats: TrainingStats[]
   image_bounding_box: ImageBoundingBox[]
   image_bounding_box_confirmation: ImageBoundingBoxConfirmation[]
@@ -469,6 +485,12 @@ export let proxy = proxySchema<DBProxy>({
       /* foreign references */
       ['project', { field: 'project_id', table: 'project' }],
       ['user', { field: 'user_id', table: 'user' }],
+    ],
+    project_invite: [
+      /* foreign references */
+      ['project', { field: 'project_id', table: 'project' }],
+      ['inviter', { field: 'inviter_id', table: 'user' }],
+      ['invitee', { field: 'invitee_id', table: 'user' }],
     ],
     training_stats: [
       /* foreign references */

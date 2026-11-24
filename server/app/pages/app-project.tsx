@@ -1,6 +1,6 @@
 import { o } from '../jsx/jsx.js'
 import { PageRoute, Routes } from '../routes.js'
-import { apiEndpointTitle, LayoutType, title } from '../../config.js'
+import { apiEndpointTitle, LayoutType } from '../../config.js'
 import Style from '../components/style.js'
 import {
   Context,
@@ -24,12 +24,39 @@ import { nodeToVNode } from '../jsx/vnode.js'
 import { db } from '../../../db/db.js'
 import { ServerMessage } from '../../../client/types.js'
 import { sessions } from '../session.js'
-import { Link, Redirect } from '../components/router.js'
-import { pick, del, filter, find, count } from 'better-sqlite3-proxy'
+import { Link } from '../components/router.js'
+import { del, filter, find, count } from 'better-sqlite3-proxy'
 import { mkdirSync, rmSync, unlinkSync } from 'fs'
 import { join } from 'path'
 import { env } from '../../env.js'
 import { IonItem } from '../components/ion-item.js'
+import { capitalize } from '@beenotung/tslib/string.js'
+import {
+  canManageMembers,
+  canManageProject,
+  getProjectRole,
+  isProjectOwner,
+  memberRoles,
+  MemberRole,
+  ProjectRole,
+} from '../context/project-context.js'
+import { NoAccessMessage } from '../components/no-access-message.js'
+import { NoProjectMessage } from '../components/no-project-message.js'
+import { broadcastToUrls, sendToUser, sendToUsers } from '../push.js'
+import {
+  acceptInvite,
+  cancelInvite,
+  countPendingInvites,
+  createInvite,
+  declineInvite,
+  findPendingInvite,
+  getPendingInvitesForProject,
+  getProjectMembers,
+  getUserDisplayName,
+  isValidMemberRole,
+  removeMember,
+  setMemberRole,
+} from '../invite.js'
 
 let pageTitle = <Locale en="Project List" zh_hk="項目列表" zh_cn="项目列表" />
 let manageMemberTitle = (
@@ -64,6 +91,58 @@ let style = Style(/* css */ `
 .project-visibility-badge ion-icon {
   font-size: 0.85rem;
   vertical-align: middle;
+}
+
+.project-role-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 0.75rem;
+  padding: 1px 8px;
+  border-radius: 10px;
+  background: var(--ion-color-primary-tint, #4c8dff);
+  color: white;
+  vertical-align: middle;
+}
+
+.project-role-badge[data-role='viewer'] {
+  background: var(--ion-color-medium, #92949c);
+}
+
+.project-role-badge[data-role='admin'] {
+  background: var(--ion-color-warning, #ffc409);
+  color: var(--ion-color-warning-contrast, #000);
+}
+
+.manage-member-section-title {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--ion-color-medium, #92949c);
+  text-transform: uppercase;
+  margin: 1.25rem 0 0.25rem;
+}
+
+.manage-member-invite-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.manage-member-invite-form ion-input,
+.manage-member-invite-form ion-select {
+  flex: 1 1 160px;
+  min-width: 140px;
+}
+
+.member-role-select {
+  max-width: 140px;
+  margin-left: auto;
+  font-size: 0.85rem;
+}
+
+.pending-invite-item ion-icon[slot='start'] {
+  color: var(--ion-color-warning, #ffc409);
 }
 `)
 
@@ -126,7 +205,7 @@ function toggle_project_visibility(event) {
 function manage_member(event) {
   event.stopPropagation()
   event.preventDefault()
-  let project_id = event.target.id
+  let project_id = event.currentTarget.id
   const url = new URL(window.location)
   url.searchParams.set('project', project_id)
   window.history.pushState({}, '', url)
@@ -137,8 +216,8 @@ function manage_member(event) {
 function delete_member(event) {
   event.stopPropagation()
   event.preventDefault()
-  let member_id = event.target.id
-  let project_id = +event.target.dataset.project_id
+  let member_id = event.currentTarget.id
+  let project_id = +event.currentTarget.dataset.project_id
   emit('/project/delete-member', {
     user_id: member_id,
     project_id: project_id,
@@ -149,10 +228,36 @@ function add_member(event) {
   event.stopPropagation()
   event.preventDefault()
   let new_member_name = document.querySelector('#new-member-name').value
-  let project_id = +event.target.dataset.project_id
-  emit('/project/add-member', {
+  let project_id = +event.currentTarget.dataset.project_id
+  emit('/project/invite', {
     project_id: project_id,
     member_name: new_member_name,
+    role: get_selected_invite_role(),
+  })
+  document.querySelector('#new-member-name').value = ''
+}
+
+function get_selected_invite_role() {
+  let select = document.querySelector('#new-member-role')
+  return (select && select.value) || 'editor'
+}
+
+function cancel_invite(event) {
+  event.stopPropagation()
+  event.preventDefault()
+  let invite_id = +event.currentTarget.closest('[data-invite_id]').dataset
+    .invite_id
+  emit('/project/invite/cancel', { invite_id: invite_id })
+}
+
+function change_member_role(event) {
+  event.stopPropagation()
+  let user_id = +event.currentTarget.dataset.user_id
+  let project_id = +event.currentTarget.dataset.project_id
+  emit('/project/member/role', {
+    project_id: project_id,
+    user_id: user_id,
+    role: event.currentTarget.value,
   })
 }
 `)
@@ -201,8 +306,17 @@ function ProjectItem(attrs: { id: number; user_id: number }) {
   let project_id = attrs.id
   let project = proxy.project[project_id]
 
-  // if user is creator, show add member button
-  let is_owner = project.creator_id == attrs.user_id
+  let user = proxy.user[attrs.user_id] || null
+  let role = user ? getProjectRole(user, project) : null
+
+  // only owner / admin can manage members, visibility, name and deletion.
+  // editors and viewers only see the project.
+  let can_manage = canManageProject(user, project)
+  let can_delete = isProjectOwner(user, project)
+
+  // the project owner is shown as "Owner", never as a member role
+  let role_label: ProjectRole | null =
+    project.creator_id == attrs.user_id ? 'owner' : role
 
   let title = project.title
 
@@ -230,6 +344,15 @@ function ProjectItem(attrs: { id: number; user_id: number }) {
             {is_public ? 'Public' : 'Private'}
           </span>
         </span>{' '}
+        {role_label && role_label !== 'owner' ? (
+          <span
+            class="project-role-badge"
+            id={`project-role-${attrs.id}`}
+            data-role={role_label}
+          >
+            {capitalize(role_label)}
+          </span>
+        ) : null}{' '}
         <span class="project-title--stats">
           ({label_count || 'no'}{' '}
           <Locale en="labels" zh_hk="標籤" zh_cn="标签" />,{' '}
@@ -237,7 +360,7 @@ function ProjectItem(attrs: { id: number; user_id: number }) {
           )
         </span>
       </h2>
-      {is_owner ? (
+      {can_manage ? (
         <div style="margin-top: 10px; margin-left: auto; display: flex; gap: 8px;">
           {/* edit member list */}
           <ion-button
@@ -265,34 +388,65 @@ function ProjectItem(attrs: { id: number; user_id: number }) {
             <ion-icon name="create-outline"></ion-icon>
           </ion-button>
 
-          {/* delete project */}
-          <ion-button
-            id={attrs.id}
-            color="danger"
-            onclick="delete_project(event)"
-          >
-            <ion-icon name="trash-outline"></ion-icon>
-          </ion-button>
+          {/* delete project - owner only */}
+          {can_delete ? (
+            <ion-button
+              id={attrs.id}
+              color="danger"
+              onclick="delete_project(event)"
+            >
+              <ion-icon name="trash-outline"></ion-icon>
+            </ion-button>
+          ) : null}
         </div>
       ) : null}
     </IonItem>
   )
 }
 
-//generate member item with username, id and project_id
+//generate member item with username, id, project_id and role
 function MemberItem(attrs: {
   user_id: number
   username: string
   project_id: number
+  role?: null | string
+  can_manage?: boolean
 }) {
   let project = proxy.project[attrs.project_id]
   let is_owner = project.creator_id == attrs.user_id
+  let can_manage = attrs.can_manage !== false
+  let role = normalizeRoleLabel(attrs.role)
   return (
     <ion-item id={`member-item-${attrs.user_id}`}>
       <h2 id={`member-title-${attrs.user_id}`}>{attrs.username}</h2>
-      {/* if user is not owner, show delete button */}
-      {!is_owner ? (
-        <div style="margin-top: 10px; margin-left: auto; display: flex; gap: 8px;">
+      <div style="margin-top: 10px; margin-left: auto; display: flex; align-items: center; gap: 8px;">
+        {is_owner ? (
+          <span class="project-role-badge" data-role="owner">
+            <Locale en="Owner" zh_hk="擁有人" zh_cn="拥有人" />
+          </span>
+        ) : can_manage ? (
+          <ion-select
+            class="member-role-select"
+            id={`member-role-${attrs.user_id}`}
+            data-user_id={attrs.user_id}
+            data-project_id={attrs.project_id}
+            value={role}
+            interface="popover"
+            onchange="change_member_role(event)"
+          >
+            {mapArray(memberRoles, option => (
+              <ion-select-option value={option}>
+                {capitalize(option)}
+              </ion-select-option>
+            ))}
+          </ion-select>
+        ) : (
+          <span class="project-role-badge" data-role={role}>
+            {capitalize(role)}
+          </span>
+        )}
+        {/* if user is not owner, show delete button */}
+        {!is_owner && can_manage ? (
           <ion-button
             id={attrs.user_id}
             data-project_id={attrs.project_id}
@@ -301,8 +455,43 @@ function MemberItem(attrs: {
           >
             <ion-icon name="trash-outline"></ion-icon>
           </ion-button>
-        </div>
-      ) : null}
+        ) : null}
+      </div>
+    </ion-item>
+  )
+}
+
+function normalizeRoleLabel(role: null | string | undefined): MemberRole {
+  if (role === 'viewer' || role === 'editor' || role === 'admin') return role
+  return 'editor'
+}
+
+// an invite that has been sent but not yet answered
+function PendingInviteItem(attrs: {
+  invite_id: number
+  invitee_name: string
+  role: string
+}) {
+  return (
+    <ion-item
+      class="pending-invite-item"
+      id={`pending-invite-item-${attrs.invite_id}`}
+    >
+      <ion-icon slot="start" name="mail-unread-outline"></ion-icon>
+      <h2>{attrs.invitee_name}</h2>
+      <div style="margin-left: auto; display: flex; align-items: center; gap: 8px;">
+        <span class="project-role-badge" data-role={attrs.role}>
+          {capitalize(attrs.role)}
+        </span>
+        <ion-button
+          data-invite_id={attrs.invite_id}
+          fill="clear"
+          color="danger"
+          onclick="cancel_invite(event)"
+        >
+          <ion-icon name="close-outline"></ion-icon>
+        </ion-button>
+      </div>
     </ion-item>
   )
 }
@@ -328,9 +517,12 @@ function Main(attrs: {}, context: Context) {
       </>
     )
   }
-  let projects = filter(proxy.project_member, { user_id: user_id! }).map(
-    row => row.project!,
-  )
+  let projects = filter(proxy.project_member, { user_id: user_id! })
+    .map(row => row.project)
+    .filter(project => !!project)
+
+  // invites waiting for this user's answer (also shown on /app/notice)
+  let pending_invites = countPendingInvites(user_id!)
   return (
     <>
       <ion-input
@@ -376,6 +568,18 @@ function Main(attrs: {}, context: Context) {
           <ProjectItem id={project.id!} user_id={user_id!} />
         ))}
       </ion-list>
+      {pending_invites > 0 ? (
+        <div style="text-align: center; margin-top: 1rem;">
+          <Link href="/app/notice">
+            <ion-icon name="mail-unread-outline"></ion-icon>{' '}
+            <Locale
+              en={`You have ${pending_invites} pending invitation(s)`}
+              zh_hk={`您有 ${pending_invites} 個待處理邀請`}
+              zh_cn={`您有 ${pending_invites} 个待处理邀请`}
+            />
+          </Link>
+        </div>
+      ) : null}
       <div style="text-align: center; margin-top: 1rem;">
         <Link href="/gallery">
           <ion-icon name="globe-outline"></ion-icon>{' '}
@@ -439,6 +643,9 @@ function AddProject(attrs: {}, context: WsContext) {
       proxy.project_member.push({
         project_id,
         user_id: user_id!,
+        // the creator is the owner (derived from creator_id); the row exists
+        // so the project shows up in their project list
+        role: null,
       })
 
       let new_project_item = <ProjectItem id={project_id} user_id={user_id!} />
@@ -476,7 +683,7 @@ function ModifyProject(attrs: {}, context: DynamicContext) {
     if (!project) throw 'Project not found'
     let user = getAuthUser(context)
     if (!user) throw 'Login required'
-    if (!user.is_admin && project.creator_id !== user.id)
+    if (!canManageProject(user, project))
       throw 'Only the project owner can rename this project'
 
     proxy.project[input.project_id].title = input.project_name
@@ -509,7 +716,7 @@ function SetProjectVisibility(attrs: {}, context: WsContext) {
 
     let project = proxy.project[input.project_id]
     if (!project) throw 'Project not found'
-    if (!user.is_admin && project.creator_id !== user.id)
+    if (!canManageProject(user, project))
       throw 'Only the project owner can change visibility'
 
     let is_public = !project.is_public
@@ -546,7 +753,7 @@ function DeleteProject(attrs: {}, context: DynamicContext) {
     if (!project) throw 'Project not found'
     let user = getAuthUser(context)
     if (!user) throw 'Login required'
-    if (!user.is_admin && project.creator_id !== user.id)
+    if (!isProjectOwner(user, project))
       throw 'Only the project owner can delete this project'
 
     // Get all images in the project to delete their files
@@ -606,6 +813,9 @@ function DeleteProject(attrs: {}, context: DynamicContext) {
     // Delete all project members
     del(proxy.project_member, { project_id })
 
+    // Delete all pending/replied invites for this project
+    del(proxy.project_invite, { project_id })
+
     // Delete the project itself
     delete proxy.project[project_id]
 
@@ -632,44 +842,75 @@ let get_current_project_member = db
   .pluck()
 
 function ManageMember(attrs: {}, context: DynamicContext) {
-  let parser = object({
-    project_id: int(),
-  })
+  let body = getContextFormBody(context) || {}
+  // project_id comes from the ws args when opened from the project list, and
+  // from ?project= on a full page load / refresh
+  let query = new URLSearchParams(context.routerMatch?.search || '')
+  let project_id =
+    +(body as { project_id?: number }).project_id! ||
+    +(query.get('project') || 0)
+  if (!project_id) return <NoProjectMessage />
 
-  let body = getContextFormBody(context)
-  let input = parser.parse(body)
+  let project = proxy.project[project_id]
+  let user = getAuthUser(context)
 
-  let current_project_member = get_current_project_member.all({
-    project_id: input.project_id,
-  })
+  // only owner / admin may see who is in the project or send invites
+  if (!project || !canManageMembers(user, project)) return <NoAccessMessage />
 
-  let users = pick(proxy.user, ['id', 'username'])
-
-  //example: user_list = [ { id: 1, username: 'ada' }, { id: 2, username: 'ada2' } ]
-  let user_list = users.filter(user =>
-    current_project_member.includes(user.id!),
-  )
-
+  // the owner comes from project.creator_id, the rest from project_member
+  let owner = proxy.user[project.creator_id]
+  let members = getProjectMembers(project_id)
+  let pending_invites = getPendingInvitesForProject(project_id)
   return (
     <>
-      <ion-input
-        id="new-member-name"
-        placeholder={Locale(
-          {
-            en: 'New Member Name',
-            zh_hk: '新成員名稱',
-            zh_cn: '新成员名称',
-          },
-          context,
-        )}
-      ></ion-input>
-      <ion-button
-        onclick="add_member(event)"
-        data-project_id={input.project_id}
-      >
-        <ion-icon name="add"></ion-icon>
-        <Locale en="Add Member" zh_hk="新增成員" zh_cn="新增成员" />
-      </ion-button>
+      <div class="manage-member-section-title">
+        <Locale
+          en="Invite Collaborator"
+          zh_hk="邀請協作者"
+          zh_cn="邀请协作者"
+        />
+      </div>
+      <div class="manage-member-invite-form">
+        <ion-input
+          id="new-member-name"
+          label={Locale(
+            {
+              en: 'Username',
+              zh_hk: '用戶名稱',
+              zh_cn: '用户名',
+            },
+            context,
+          )}
+          placeholder={Locale(
+            {
+              en: 'Registered user name',
+              zh_hk: '已註冊用戶名稱',
+              zh_cn: '已注册用户名称',
+            },
+            context,
+          )}
+        ></ion-input>
+        <ion-select
+          id="new-member-role"
+          label={Locale(
+            { en: 'Role', zh_hk: '角色', zh_cn: '角色' },
+            context,
+          )}
+          value="editor"
+          interface="popover"
+        >
+          {mapArray(memberRoles, role => (
+            <ion-select-option value={role}>{capitalize(role)}</ion-select-option>
+          ))}
+        </ion-select>
+        <ion-button
+          onclick="add_member(event)"
+          data-project_id={project_id}
+        >
+          <ion-icon name="paper-plane-outline"></ion-icon>
+          <Locale en="Send Invite" zh_hk="送出邀請" zh_cn="发送邀请" />
+        </ion-button>
+      </div>
       <ion-alert
         id="user-not-found-alert"
         header={Locale(
@@ -685,39 +926,94 @@ function ManageMember(attrs: {}, context: DynamicContext) {
         id="user-exist-alert"
         header={Locale(
           {
-            en: 'User already exists',
-            zh_hk: '用戶已存在',
-            zh_cn: '用户已存在',
+            en: 'User is already a member',
+            zh_hk: '該用戶已是成員',
+            zh_cn: '该用户已是成员',
           },
           context,
         )}
       ></ion-alert>
-      <p>
+      <ion-alert
+        id="invite-pending-alert"
+        header={Locale(
+          {
+            en: 'An invite is already pending',
+            zh_hk: '已有待處理的邀請',
+            zh_cn: '已有待处理的邀请',
+          },
+          context,
+        )}
+      ></ion-alert>
+      <ion-alert
+        id="invite-self-alert"
+        header={Locale(
+          {
+            en: 'You cannot invite yourself',
+            zh_hk: '不能邀請自己',
+            zh_cn: '不能邀请自己',
+          },
+          context,
+        )}
+      ></ion-alert>
+      <ion-alert
+        id="invite-owner-alert"
+        header={Locale(
+          {
+            en: 'That user already owns this project',
+            zh_hk: '該用戶已是項目擁有人',
+            zh_cn: '该用户已是项目拥有人',
+          },
+          context,
+        )}
+      ></ion-alert>
+      {pending_invites.length > 0 ? (
+        <>
+          <div class="manage-member-section-title">
+            <Locale
+              en="Pending Invitations"
+              zh_hk="待處理邀請"
+              zh_cn="待处理邀请"
+            />
+          </div>
+          <ion-list class="hover-list">
+            {mapArray(pending_invites, invite => (
+              <PendingInviteItem
+                invite_id={invite.id!}
+                invitee_name={getUserDisplayName(invite.invitee)}
+                role={invite.role}
+              />
+            ))}
+          </ion-list>
+        </>
+      ) : null}
+      <div class="manage-member-section-title">
         <Locale
-          en="Current Project Member"
-          zh_hk="當前項目成員"
-          zh_cn="当前项目成员"
+          en="Current Members"
+          zh_hk="當前成員"
+          zh_cn="当前成员"
         />
-      </p>
+      </div>
       <ion-list class="hover-list">
-        {mapArray(user_list, user => (
+        {owner ? (
           <MemberItem
-            user_id={user.id!}
-            username={user.username!}
-            project_id={input.project_id}
+            user_id={owner.id!}
+            username={getUserDisplayName(owner)}
+            project_id={project_id}
+            can_manage={false}
+          />
+        ) : null}
+        {mapArray(members, member => (
+          <MemberItem
+            user_id={member.user_id}
+            username={getUserDisplayName(member.user)}
+            project_id={project_id}
+            role={member.role}
           />
         ))}
       </ion-list>
     </>
   )
 }
-
-let delete_member = db.prepare<
-  { user_id: number; project_id: number },
-  void
->(/* sql */ `
-    delete from project_member where user_id = :user_id and project_id = :project_id
-  `)
 
 function DeleteMember(attrs: {}, context: WsContext) {
   try {
@@ -735,39 +1031,34 @@ function DeleteMember(attrs: {}, context: WsContext) {
     if (!user) throw 'Login required'
     // owner/admin can remove anyone; a member can only remove themselves
     // (leave the project)
-    if (
-      !user.is_admin &&
-      project.creator_id !== user.id &&
-      input.user_id !== user.id
-    )
+    if (!canManageMembers(user, project) && input.user_id !== user.id)
       throw 'Only the project owner can remove other members'
+    // the owner cannot be removed from their own project
+    if (project.creator_id === input.user_id)
+      throw 'Cannot remove the project owner'
 
-    delete_member.run({
-      user_id: input.user_id,
-      project_id: input.project_id,
-    })
+    removeMember(input.project_id, input.user_id)
 
     // remove member from member list
     context.ws.send(['remove', 'ion-list #member-item-' + input.user_id])
 
-    // remove project from project list
-    sessions.forEach(session => {
-      let user_id = session.ws.request.signedCookies.user_id
-      if (user_id == input.user_id) {
-        session.ws.send(['remove', '#project-item-' + input.project_id])
-      }
-    })
+    // remove project from the removed member's project list
+    sendToUser(input.user_id, ['remove', '#project-item-' + input.project_id])
   } catch (error) {
     console.error(error)
+    context.ws.send(['eval', `showToast(${JSON.stringify(String(error))}, 'error')`])
   }
   throw EarlyTerminate
 }
 
-function AddMember(attrs: {}, context: WsContext) {
+// Send an invite. The invitee must accept before they become a member, so
+// nobody can be added to a project without consent.
+function InviteMember(attrs: {}, context: WsContext) {
   try {
     let parser = object({
       project_id: int(),
       member_name: string(),
+      role: optional(string()),
     })
 
     let body = getContextFormBody(context)
@@ -777,77 +1068,256 @@ function AddMember(attrs: {}, context: WsContext) {
     if (!project) throw 'Project not found'
     let caller = getAuthUser(context)
     if (!caller) throw 'Login required'
-    if (!caller.is_admin && project.creator_id !== caller.id)
-      throw 'Only the project owner can add members'
+    if (!canManageMembers(caller, project))
+      throw 'Only the project owner can invite members'
 
-    let user = find(proxy.user, { username: input.member_name })
-    let user_id = user?.id
-    let project_member_id = find(proxy.project_member, {
-      user_id: user_id!,
-      project_id: input.project_id,
-    })
+    // unknown role values fall back to editor instead of being trusted
+    let role: MemberRole = isValidMemberRole(input.role) ? input.role : 'editor'
 
-    if (!user_id) {
+    let invitee = find(proxy.user, { username: input.member_name })
+    if (!invitee?.id) {
       context.ws.send([
         'eval',
         'document.querySelector("#user-not-found-alert").present()',
       ])
-    } else if (project_member_id) {
+      throw EarlyTerminate
+    }
+
+    if (invitee.id === caller.id) {
+      context.ws.send([
+        'eval',
+        'document.querySelector("#invite-self-alert").present()',
+      ])
+      throw EarlyTerminate
+    }
+
+    if (project.creator_id === invitee.id) {
+      context.ws.send([
+        'eval',
+        'document.querySelector("#invite-owner-alert").present()',
+      ])
+      throw EarlyTerminate
+    }
+
+    if (
+      find(proxy.project_member, {
+        project_id: project.id!,
+        user_id: invitee.id,
+      })
+    ) {
       context.ws.send([
         'eval',
         'document.querySelector("#user-exist-alert").present()',
       ])
-    } else {
-      proxy.project_member.push({
-        project_id: input.project_id,
-        user_id: user_id!,
-      })
+      throw EarlyTerminate
+    }
 
-      let new_member_item = (
-        <MemberItem
-          user_id={user_id!}
-          username={input.member_name}
-          project_id={input.project_id}
-        />
-      )
+    let pending = findPendingInvite(project.id!, invitee.id)
+    if (pending) {
+      context.ws.send([
+        'eval',
+        'document.querySelector("#invite-pending-alert").present()',
+      ])
+      throw EarlyTerminate
+    }
 
-      let new_project_item = (
-        <ProjectItem id={input.project_id} user_id={user_id!} />
-      )
+    let invite = createInvite({
+      project_id: project.id!,
+      inviter_id: caller.id!,
+      invitee_id: invitee.id,
+      role,
+      message: null,
+    })
+
+    // the sender sees the pending invite right away
+    let new_pending_item = (
+      <PendingInviteItem
+        invite_id={invite.id!}
+        invitee_name={getUserDisplayName(invitee)}
+        role={role}
+      />
+    )
+    if (context.ws)
       context.ws.send([
         'append',
         'ion-list',
-        nodeToVNode(new_member_item, context),
+        nodeToVNode(new_pending_item, context),
       ])
-      send_to_user(user_id!, [
-        'append',
-        'ion-list',
-        nodeToVNode(new_project_item, context),
+
+    // the invitee gets a live toast and, if the notice page is open, the card
+    sendToUser(invitee.id, [
+      'eval',
+      `showToast(${JSON.stringify(
+        `You are invited to "${project.title}"`,
+      )}, 'info')`,
+    ])
+    sendToUser(invitee.id, ['eval', 'if (window.refresh_notice) refresh_notice()'])
+
+    // let the inviter know it was sent
+    sendToUser(caller.id!, [
+      'eval',
+      `showToast(${JSON.stringify(
+        `Invite sent to ${getUserDisplayName(invitee)}`,
+      )}, 'success')`,
+    ])
+  } catch (error) {
+    if (error !== EarlyTerminate) {
+      console.error(error)
+      context.ws.send([
+        'eval',
+        `showToast(${JSON.stringify(String(error))}, 'error')`,
       ])
     }
-  } catch (error) {
-    console.error(error)
   }
   throw EarlyTerminate
 }
 
-function broadcast(message: ServerMessage) {
-  sessions.forEach(session => {
-    if (
-      session.url?.startsWith('/app/project') ||
-      session.url?.startsWith('/project/') //like '/project/add-project'
-    ) {
-      session.ws.send(message)
-    }
-  })
+function CancelInvite(attrs: {}, context: WsContext) {
+  try {
+    let parser = object({ invite_id: int() })
+    let input = parser.parse(getContextFormBody(context))
+
+    let invite = proxy.project_invite[input.invite_id]
+    if (!invite) throw 'Invite not found'
+    let caller = getAuthUser(context)
+    if (!caller) throw 'Login required'
+    let project = proxy.project[invite.project_id]
+    if (!project) throw 'Project not found'
+    if (!canManageMembers(caller, project))
+      throw 'Only the project owner can cancel invites'
+    if (invite.status !== 'pending') throw 'Invite is no longer pending'
+
+    cancelInvite(invite)
+
+    context.ws.send(['remove', `#pending-invite-item-${input.invite_id}`])
+    // drop the card wherever the invitee is looking
+    sendToUser(invite.invitee_id, [
+      'remove',
+      `#invite-card-${input.invite_id}`,
+    ])
+    sendToUser(invite.invitee_id, ['eval', 'if (window.refresh_notice) refresh_notice()'])
+  } catch (error) {
+    console.error(error)
+    context.ws.send(['eval', `showToast(${JSON.stringify(String(error))}, 'error')`])
+  }
+  throw EarlyTerminate
 }
 
-function send_to_user(user_id: number, message: ServerMessage) {
-  sessions.forEach(session => {
-    if (session.ws.request.signedCookies.user_id == user_id) {
-      session.ws.send(message)
+
+function broadcast(message: ServerMessage) {
+  broadcastToUrls(['/app/project', '/project/'], message)
+}
+
+// Accept/decline are called from the notice inbox. Only the invitee may
+// answer their own invite (checked against the invite's invitee_id).
+function AcceptInvite(attrs: {}, context: WsContext) {
+  respondToInvite(context, 'accepted')
+}
+
+function DeclineInvite(attrs: {}, context: WsContext) {
+  respondToInvite(context, 'declined')
+}
+
+function respondToInvite(context: WsContext, action: 'accepted' | 'declined') {
+  try {
+    let parser = object({ invite_id: int() })
+    let input = parser.parse(getContextFormBody(context))
+
+    let user = getAuthUser(context)
+    if (!user) throw 'Login required'
+
+    let invite = proxy.project_invite[input.invite_id]
+    if (!invite) throw 'Invite not found'
+    if (invite.invitee_id !== user.id) throw 'This invite is not for you'
+    if (invite.status !== 'pending') throw 'Invite is no longer pending'
+
+    let project = proxy.project[invite.project_id]
+    if (!project) throw 'Project not found'
+
+    if (action === 'accepted') {
+      acceptInvite(invite)
+
+      // the project shows up in the invitee's list immediately
+      let new_project_item = <ProjectItem id={project.id!} user_id={user.id!} />
+      sendToUser(user.id!, [
+        'append',
+        '#project-list',
+        nodeToVNode(new_project_item, context),
+      ])
+      sendToUser(invite.inviter_id, [
+        'eval',
+        `showToast(${JSON.stringify(
+          `${getUserDisplayName(user)} joined "${project.title}"`,
+        )}, 'success')`,
+      ])
+    } else {
+      declineInvite(invite)
+      sendToUser(invite.inviter_id, [
+        'eval',
+        `showToast(${JSON.stringify(
+          `${getUserDisplayName(user)} declined the invite to "${project.title}"`,
+        )}, 'warning')`,
+      ])
     }
-  })
+
+    context.ws.send(['remove', `#invite-card-${input.invite_id}`])
+    sendToUser(invite.inviter_id, [
+      'remove',
+      `#pending-invite-item-${input.invite_id}`,
+    ])
+    // refresh other open notice pages of the same user
+    sendToUser(user.id!, ['eval', 'if (window.refresh_notice) refresh_notice()'])
+  } catch (error) {
+    console.error(error)
+    context.ws.send([
+      'eval',
+      `showToast(${JSON.stringify(String(error))}, 'error')`,
+    ])
+  }
+  throw EarlyTerminate
+}
+
+function ChangeMemberRole(attrs: {}, context: WsContext) {
+  try {
+    let parser = object({
+      project_id: int(),
+      user_id: int(),
+      role: string(),
+    })
+    let input = parser.parse(getContextFormBody(context))
+
+    let caller = getAuthUser(context)
+    if (!caller) throw 'Login required'
+
+    let project = proxy.project[input.project_id]
+    if (!project) throw 'Project not found'
+    if (!canManageMembers(caller, project))
+      throw 'Only the project owner can change member roles'
+    if (project.creator_id === input.user_id)
+      throw 'The project owner has no member role'
+    if (!isValidMemberRole(input.role)) throw 'Invalid role'
+
+    setMemberRole(input.project_id, input.user_id, input.role)
+
+    context.ws.send([
+      'eval',
+      `showToast(${JSON.stringify(`Role updated to ${input.role}`)}, 'success')`,
+    ])
+    // let the member know their permissions changed
+    sendToUser(input.user_id, [
+      'eval',
+      `showToast(${JSON.stringify(
+        `Your role in "${project.title}" is now ${input.role}`,
+      )}, 'info')`,
+    ])
+  } catch (error) {
+    console.error(error)
+    context.ws.send([
+      'eval',
+      `showToast(${JSON.stringify(String(error))}, 'error')`,
+    ])
+  }
+  throw EarlyTerminate
 }
 
 let projectListRoute: PageRoute = {
@@ -897,8 +1367,38 @@ let routes = {
   },
   '/project/add-member': {
     title: apiEndpointTitle,
-    description: 'TODO',
-    node: <AddMember />,
+    description: 'Invite a user to the project (owner/admin only)',
+    node: <InviteMember />,
+    streaming: false,
+  },
+  '/project/invite': {
+    title: apiEndpointTitle,
+    description: 'Invite a user to the project (owner/admin only)',
+    node: <InviteMember />,
+    streaming: false,
+  },
+  '/project/invite/cancel': {
+    title: apiEndpointTitle,
+    description: 'Cancel a pending invite (owner/admin only)',
+    node: <CancelInvite />,
+    streaming: false,
+  },
+  '/project/invite/accept': {
+    title: apiEndpointTitle,
+    description: 'Accept an invite to join a project',
+    node: <AcceptInvite />,
+    streaming: false,
+  },
+  '/project/invite/decline': {
+    title: apiEndpointTitle,
+    description: 'Decline an invite to join a project',
+    node: <DeclineInvite />,
+    streaming: false,
+  },
+  '/project/member/role': {
+    title: apiEndpointTitle,
+    description: 'Change a project member role (owner/admin only)',
+    node: <ChangeMemberRole />,
     streaming: false,
   },
 } satisfies Routes

@@ -18,6 +18,7 @@ import { proxy } from '../../../db/proxy.js'
 import { loadClientPlugin } from '../../client-plugin.js'
 import { Script } from '../components/script.js'
 import {
+  canEditProject,
   canViewProject,
   getContextProject,
   getProjectConflictMap,
@@ -25,6 +26,7 @@ import {
 import { ProjectPageBackButton } from '../components/project-page-back-button.js'
 import { NoProjectMessage } from '../components/no-project-message.js'
 import { NoAccessMessage } from '../components/no-access-message.js'
+import { ReadOnlyNotice } from '../components/read-only-notice.js'
 import { array, id, object, string, values } from 'cast.ts'
 
 let pageTitle = (
@@ -275,6 +277,7 @@ function Main(attrs: {}, context: DynamicContext) {
     return <NoProjectMessage />
   }
   if (!canViewProject(user, project)) return <NoAccessMessage />
+  if (!canEditProject(user, project)) return <ReadOnlyNotice />
   let project_id = project.id!
   if (!user) {
     return (

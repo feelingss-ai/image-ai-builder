@@ -8,6 +8,7 @@ import {
   getContextFormBody,
 } from '../context.js'
 import {
+  canEditProject,
   canViewProject,
   getContextProject,
 } from '../context/project-context.js'
@@ -16,6 +17,7 @@ import { float, int, object, values } from 'cast.ts'
 import { Link } from '../components/router.js'
 import { NoProjectMessage } from '../components/no-project-message.js'
 import { NoAccessMessage } from '../components/no-access-message.js'
+import { ReadOnlyNotice } from '../components/read-only-notice.js'
 import { showError } from '../components/error.js'
 import { getAuthUser, getAuthUserId } from '../auth/user.js'
 import { Locale, ProjectPageTitle } from '../components/locale.js'
@@ -238,6 +240,7 @@ function Main(attrs: {}, context: DynamicContext) {
   if (!project) return <NoProjectMessage />
   let user = getAuthUser(context)
   if (!canViewProject(user, project)) return <NoAccessMessage />
+  if (!canEditProject(user, project)) return <ReadOnlyNotice />
   let project_id = project.id!
   //get data from training_stats table on database and group by label_id (support multiple models)
   let statsByModel: Record<

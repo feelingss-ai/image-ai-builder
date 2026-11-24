@@ -14,11 +14,13 @@ import {
 import { getAuthUser, getAuthUserId } from '../auth/user.js'
 import { ProjectPageBackButton } from '../components/project-page-back-button.js'
 import {
+  canEditProject,
   canViewProject,
   getContextProject,
 } from '../context/project-context.js'
 import { NoProjectMessage } from '../components/no-project-message.js'
 import { NoAccessMessage } from '../components/no-access-message.js'
+import { ReadOnlyNotice } from '../components/read-only-notice.js'
 import { filter } from 'better-sqlite3-proxy'
 import { proxy } from '../../../db/proxy.js'
 import { classifierModelCache } from '../model.js'
@@ -230,6 +232,7 @@ function Main(attrs: {}, context: DynamicContext) {
   if (!project) return <NoProjectMessage />
   let user = getAuthUser(context)
   if (!canViewProject(user, project)) return <NoAccessMessage />
+  if (!canEditProject(user, project)) return <ReadOnlyNotice />
   let project_id = project.id!
   if (!user) {
     return (

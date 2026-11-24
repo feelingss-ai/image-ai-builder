@@ -1,36 +1,76 @@
-import { count, filter } from 'better-sqlite3-proxy'
+import { filter, find } from 'better-sqlite3-proxy'
 import { db } from '../../../db/db.js'
 import { Label, Project, User, proxy } from '../../../db/proxy.js'
-import { getAuthUser } from '../auth/user.js'
 import { DynamicContext } from '../context.js'
+
+// Roles are stored on project_member.role. 'owner' is never stored - it is
+// derived from project.creator_id. Members created before roles existed have
+// a NULL role and are treated as 'editor' so their permissions do not change.
+export type ProjectRole = 'owner' | 'admin' | 'editor' | 'viewer'
+
+export type MemberRole = Exclude<ProjectRole, 'owner'>
+
+export let memberRoles: MemberRole[] = ['viewer', 'editor', 'admin']
+
+// Roles that may modify dataset content (annotate / upload / train)
+let editorRoles: ProjectRole[] = ['owner', 'admin', 'editor']
+
+// Roles that may manage the project itself (invite / remove members, rename,
+// change visibility). Deleting the project stays with the owner.
+let managerRoles: ProjectRole[] = ['owner', 'admin']
+
+// The viewer's role in the project, or null when they have no access.
+// Single source of truth for every permission check below.
+export function getProjectRole(
+  user: User | null,
+  project: Project,
+): ProjectRole | null {
+  if (!user?.id) return project.is_public ? 'viewer' : null
+  // site admin can do anything in any project
+  if (user.is_admin) return 'owner'
+  if (project.creator_id === user.id) return 'owner'
+  let member = find(proxy.project_member, {
+    project_id: project.id!,
+    user_id: user.id,
+  })
+  if (member) return normalizeMemberRole(member.role)
+  return project.is_public ? 'viewer' : null
+}
+
+// NULL role -> 'editor' (members added before roles existed kept full access)
+function normalizeMemberRole(role: null | string | undefined): MemberRole {
+  if (role === 'viewer' || role === 'editor' || role === 'admin') return role
+  return 'editor'
+}
 
 // whether the viewer can SEE the project:
 // public -> anyone (including logged-out); private -> admin / creator / member
 export function canViewProject(user: User | null, project: Project): boolean {
-  if (project.is_public) return true
-  if (!user?.id) return false
-  if (user.is_admin) return true
-  if (project.creator_id === user.id) return true
-  return (
-    count(proxy.project_member, {
-      project_id: project.id!,
-      user_id: user.id,
-    }) > 0
-  )
+  return getProjectRole(user, project) !== null
 }
 
 // whether the viewer can MODIFY the project (annotate/upload/manage):
-// admin / creator / member only — public visibility never grants write access
+// owner / admin / editor — public visibility never grants write access
 export function canEditProject(user: User | null, project: Project): boolean {
+  let role = getProjectRole(user, project)
+  return role !== null && editorRoles.includes(role)
+}
+
+// whether the viewer can manage the project (invite/remove members, rename,
+// change visibility): owner / admin only
+export function canManageProject(user: User | null, project: Project): boolean {
+  let role = getProjectRole(user, project)
+  return role !== null && managerRoles.includes(role)
+}
+
+// alias kept for readability at call sites that only deal with members
+export let canManageMembers = canManageProject
+
+// whether the viewer owns the project (only the owner may delete it)
+export function isProjectOwner(user: User | null, project: Project): boolean {
   if (!user?.id) return false
   if (user.is_admin) return true
-  if (project.creator_id === user.id) return true
-  return (
-    count(proxy.project_member, {
-      project_id: project.id!,
-      user_id: user.id,
-    }) > 0
-  )
+  return project.creator_id === user.id
 }
 
 // guard for ws/ajax endpoints whose project_id comes from the form body or
@@ -56,6 +96,20 @@ export function requireEditProjectById(
   if (!project) throw 'Project not found'
   if (!canEditProject(user, project))
     throw 'You do not have permission to modify this project'
+  return project
+}
+
+// guard for ws/ajax endpoints that manage the project itself (invite/remove
+// members, rename, change visibility) — throws when the viewer is not an
+// owner or an admin of the project
+export function requireManageProjectById(
+  user: User | null,
+  project_id: number,
+): Project {
+  let project = proxy.project[project_id]
+  if (!project) throw 'Project not found'
+  if (!canManageProject(user, project))
+    throw 'You do not have permission to manage this project'
   return project
 }
 

@@ -17,6 +17,7 @@ import { ProjectPageBackButton } from '../components/project-page-back-button.js
 import { IonButton } from '../components/ion-button.js'
 import { Locale, ProjectPageTitle } from '../components/locale.js'
 import { NoAccessMessage } from '../components/no-access-message.js'
+import { ReadOnlyNotice } from '../components/read-only-notice.js'
 import { NoProjectMessage } from '../components/no-project-message.js'
 import { Script } from '../components/script.js'
 import Style from '../components/style.js'
@@ -126,6 +127,7 @@ function Main(attrs: {}, context: DynamicContext) {
   if (!project) return <NoProjectMessage />
   let user = getAuthUser(context)
   if (!canViewProject(user, project)) return <NoAccessMessage />
+  if (!canEditProject(user, project)) return <ReadOnlyNotice />
   let labels = selectBboxCounts.all({ project_id: project.id! })
   return (
     <>

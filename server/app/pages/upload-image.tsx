@@ -34,6 +34,7 @@ import { dataURItoFile } from '@beenotung/tslib/image.js'
 import { writeFileSync } from 'fs'
 import { randomUUID } from 'crypto'
 import {
+  canEditProject,
   canViewProject,
   getContextProject,
   requireEditProjectById,
@@ -41,6 +42,7 @@ import {
 } from '../context/project-context.js'
 import { NoProjectMessage } from '../components/no-project-message.js'
 import { NoAccessMessage } from '../components/no-access-message.js'
+import { ReadOnlyNotice } from '../components/read-only-notice.js'
 import { ProjectPageBackButton } from '../components/project-page-back-button.js'
 import {
   getImageEmbedding,
@@ -426,6 +428,7 @@ function Main(attrs: {}, context: DynamicContext) {
   let project = getContextProject(context)
   if (!project) return <NoProjectMessage />
   if (!canViewProject(user, project)) return <NoAccessMessage />
+  if (!canEditProject(user, project)) return <ReadOnlyNotice />
   let project_id = project.id!
   let allImages = filter(proxy.image, { project_id })
   let totalImages = allImages.length

@@ -59,3 +59,10 @@ Source: Telegram 29/9/2026 3:08am - "please add public private dataset option"
 - Public dataset download (reuse ExportDataset YOLO zip via HTTP streaming,
   not the ws/base64 path)
 - Moderation: report button wiring on public pages, admin unlist
+
+## Collaborators
+
+Inviting other users to a dataset (accept/decline + `viewer` / `editor` /
+`admin` roles) is implemented — see `tasks/project-invite.md`. A public
+project is always read-only for non-members; writing requires an accepted
+invite.

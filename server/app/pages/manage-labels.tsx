@@ -19,6 +19,7 @@ import {
   getProjectConflictMap,
 } from '../context/project-context.js'
 import { NoAccessMessage } from '../components/no-access-message.js'
+import { ReadOnlyNotice } from '../components/read-only-notice.js'
 import { ProjectPageBackButton } from '../components/project-page-back-button.js'
 import { object, string, int, boolean, optional } from 'cast.ts'
 import { Link, Redirect } from '../components/router.js'
@@ -174,6 +175,7 @@ function Main(attrs: {}, context: DynamicContext) {
   let project = getContextProject(context)
   if (!project) return <NoProjectMessage />
   if (!canViewProject(user, project)) return <NoAccessMessage />
+  if (!canEditProject(user, project)) return <ReadOnlyNotice />
   let project_id = project.id!
 
   // Get labels for this project (use proxy filter for DB query, not array loop)
@@ -377,6 +379,7 @@ function AddPage(attrs: {}, context: DynamicContext) {
   let project = getContextProject(context)
   if (!project) return <NoProjectMessage />
   if (!canViewProject(user, project)) return <NoAccessMessage />
+  if (!canEditProject(user, project)) return <ReadOnlyNotice />
   let project_id = project.id!
 
   // Get existing labels for parent selection (use proxy filter for DB query), sorted by display_order
@@ -504,6 +507,7 @@ function EditPage(attrs: {}, context: DynamicContext) {
     return <NoProjectMessage />
   }
   if (!canViewProject(user, project)) return <NoAccessMessage />
+  if (!canEditProject(user, project)) return <ReadOnlyNotice />
   let project_id = project.id!
 
   let fallbackUrl = `/manage-labels?project=${project_id}`

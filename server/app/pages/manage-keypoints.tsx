@@ -24,6 +24,7 @@ import { showError } from '../components/error.js'
 import { EarlyTerminate } from '../../exception.js'
 import { NoProjectMessage } from '../components/no-project-message.js'
 import { NoAccessMessage } from '../components/no-access-message.js'
+import { ReadOnlyNotice } from '../components/read-only-notice.js'
 import { loadClientPlugin } from '../../client-plugin.js'
 
 let pageTitle = (
@@ -332,6 +333,7 @@ function Main(attrs: {}, context: DynamicContext) {
   let project = getContextProject(context)
   if (!project) return <NoProjectMessage />
   if (!canViewProject(user, project)) return <NoAccessMessage />
+  if (!canEditProject(user, project)) return <ReadOnlyNotice />
   let project_id = project.id!
 
   let templates = filter(proxy.keypoint_template, { project_id })
@@ -586,6 +588,7 @@ function AddPage(attrs: {}, context: DynamicContext) {
   let project = getContextProject(context)
   if (!project) return <NoProjectMessage />
   if (!canViewProject(user, project)) return <NoAccessMessage />
+  if (!canEditProject(user, project)) return <ReadOnlyNotice />
   let project_id = project.id!
 
   return (
@@ -626,6 +629,7 @@ function EditPage(attrs: {}, context: DynamicContext) {
   let project = getContextProject(context)
   if (!project) return <NoProjectMessage />
   if (!canViewProject(user, project)) return <NoAccessMessage />
+  if (!canEditProject(user, project)) return <ReadOnlyNotice />
   let project_id = project.id!
 
   let fallbackUrl = `/manage-keypoints?project=${project_id}`

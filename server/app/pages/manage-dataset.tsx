@@ -32,6 +32,7 @@ import {
 } from '../context/project-context.js'
 import { NoProjectMessage } from '../components/no-project-message.js'
 import { NoAccessMessage } from '../components/no-access-message.js'
+import { ReadOnlyNotice } from '../components/read-only-notice.js'
 import { IonButton } from '../components/ion-button.js'
 import { env } from '../../env.js'
 import { basename, extname, join } from 'path'
@@ -1686,6 +1687,7 @@ function Main(attrs: {}, context: DynamicContext) {
   let project = getContextProject(context)
   if (!project) return <NoProjectMessage />
   if (!canViewProject(user, project)) return <NoAccessMessage />
+  if (!canEditProject(user, project)) return <ReadOnlyNotice />
   let project_id = project.id!
 
   let labels = select_project_label.all({ project_id })

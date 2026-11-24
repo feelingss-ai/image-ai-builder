@@ -14,9 +14,10 @@ import { fitIonFooter, selectIonTab } from '../styles/mobile-style.js'
 import { characters } from './app-character.js'
 import { Context, DynamicContext } from '../context.js'
 import { getAuthUser, getAuthUserId } from '../auth/user.js'
-import { canViewProject } from '../context/project-context.js'
+import { canEditProject, canViewProject } from '../context/project-context.js'
 import { proxy } from '../../../db/proxy.js'
 import { NoAccessMessage } from '../components/no-access-message.js'
+import { ReadOnlyNotice } from '../components/read-only-notice.js'
 import { IonBackButton } from '../components/ion-back-button.js'
 import { IonButton } from '../components/ion-button.js'
 import { Page } from '../components/page.js'
@@ -124,6 +125,9 @@ function Main(attrs: {}, context: DynamicContext) {
   if (!project || !canViewProject(user, project)) {
     return <NoAccessMessage />
   }
+
+  // viewers (and visitors of a public dataset) get a read-only overview
+  if (!canEditProject(user, project)) return <ReadOnlyNotice />
 
   // let pages: { href: string; title: string }[] = [
   //   {

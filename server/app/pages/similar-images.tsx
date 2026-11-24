@@ -25,11 +25,13 @@ import { nodeToVNode } from '../jsx/vnode.js'
 import { sessions, sessionToContext } from '../session.js'
 import { ServerMessage } from '../../../client/types.js'
 import {
+  canEditProject,
   canViewProject,
   getContextProject,
 } from '../context/project-context.js'
 import { NoProjectMessage } from '../components/no-project-message.js'
 import { NoAccessMessage } from '../components/no-access-message.js'
+import { ReadOnlyNotice } from '../components/read-only-notice.js'
 import { env } from '../../env.js'
 import { join } from 'path'
 import { existsSync } from 'fs'
@@ -1134,6 +1136,7 @@ function Main(attrs: {}, context: DynamicContext) {
   let project = getContextProject(context)
   if (!project) return <NoProjectMessage />
   if (!canViewProject(user, project)) return <NoAccessMessage />
+  if (!canEditProject(user, project)) return <ReadOnlyNotice />
   // fresh projects (esp. bulk imports) have images without embeddings;
   // the client auto-computes them on mount (see initSimilarImages) and
   // then loads the pairs — the banner tells the user what is happening
