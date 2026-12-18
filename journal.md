@@ -69,3 +69,9 @@ Sync `public/landing-preview-app.png` with the design workstream's newest `landi
 Type: event
 
 With larger icon-only controls, user asked to show the complete phone illustration. Removed the bottom fade `mask-image` and extra `border-radius` from `.landing-preview-image` in `home.tsx` (base and desktop overrides), keeping the transparent wrapper (no border/bg/chrome) and 15rem mobile / 16rem desktop sizing. Exported PNG 538x1028 has its own rounded bezel and transparent corners, which render cleanly on the purple gradient. Commit `6434d18` on `landing-page-redesign`; prettier + `npm run build:server` passed; page 200, image 200 (60,793 bytes), no `mask-image` in HTML; Playwright default-window checks via 390px/1280px iframes confirmed `mask: none`, `borderRadius: 0px`, full phone with bottom bezel/home indicator visible, Features anchor still lands at ~64px, zero console errors.
+
+## [2026-12-18 22:31] #13 — Landing phone preview updated to 539x1029 bezel-fixed export
+
+Type: event
+
+Synced `public/landing-preview-app.png` with design workstream's latest phone illustration (`landing-preview-mobile.png` / `preview-mobile.png`, 539x1029, 62,346 bytes, md5 `f59acd20e04f8cbb5b82791e34d135f3`, bezel/shadow fix) and updated `img` width/height attributes in `home.tsx` from 538x1028 to 539x1029. CSS sizing (15rem mobile / 16rem desktop, height auto), full-phone display with no fade/border/bg/chrome unchanged. Commit `2ddb6de` on `landing-page-redesign`; prettier + `npm run build:server` passed; page 200 with updated attrs, served image 200 with matching md5; Playwright default-window check via 390px/1280px iframes confirmed natural 539x1029, mask none, border-radius 0, wrapper transparent, full phone visible, Features anchor at ~64px, zero console errors.
