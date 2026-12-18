@@ -1634,7 +1634,7 @@ function updateMinimapControls() {
   let sizeBtn = document.getElementById('minimap-size-btn')
   if (sizeBtn) {
     let large = panel.classList.contains('size-large')
-    let state = large ? 'large' : 'default'
+    let state = large ? 'large' : 'small'
     let label = sizeBtn.getAttribute('data-label-' + state) || ''
     let title = sizeBtn.getAttribute('data-title-' + state) || label
     sizeBtn.hidden = panel.classList.contains('collapsed')
@@ -1662,7 +1662,7 @@ function updateMinimapControls() {
   }
 }
 
-// Left control: toggle the overview minimap between default and large.
+// Left control: toggle the overview minimap between small and large.
 function toggleMinimapSize() {
   let panel = document.getElementById('minimap-panel')
   if (!panel) return
@@ -2134,7 +2134,7 @@ function Main(
                     },
                     context,
                   )}
-                  data-label-default={Locale(
+                  data-label-small={Locale(
                     {
                       en: 'Large',
                       zh_hk: '大',
@@ -2144,13 +2144,13 @@ function Main(
                   )}
                   data-label-large={Locale(
                     {
-                      en: 'Default',
-                      zh_hk: '預設',
-                      zh_cn: '默认',
+                      en: 'Small',
+                      zh_hk: '小',
+                      zh_cn: '小',
                     },
                     context,
                   )}
-                  data-title-default={Locale(
+                  data-title-small={Locale(
                     {
                       en: 'Switch Minimap to Large',
                       zh_hk: '將縮略圖切換為大',
@@ -2160,9 +2160,9 @@ function Main(
                   )}
                   data-title-large={Locale(
                     {
-                      en: 'Switch Minimap to Default',
-                      zh_hk: '將縮略圖切換為預設',
-                      zh_cn: '将缩略图切换为默认',
+                      en: 'Switch Minimap to Small',
+                      zh_hk: '將縮略圖切換為小',
+                      zh_cn: '将缩略图切换为小',
                     },
                     context,
                   )}
