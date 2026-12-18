@@ -8,6 +8,7 @@ import { Context } from '../context.js'
 import { getAuthUser } from '../auth/user.js'
 import { Redirect, Link } from '../components/router.js'
 import { PickLanguage } from '../components/ui-language.js'
+import { Script } from '../components/script.js'
 
 let style = Style(/* css */ `
 #landing {
@@ -80,20 +81,20 @@ let style = Style(/* css */ `
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
+  gap: 0.5rem;
 }
 
 #landing .landing-brand {
   display: inline-flex;
   align-items: center;
-  gap: 0.5625rem;
+  gap: 0.25rem;
   min-width: 0;
   flex-shrink: 1;
 }
 
 #landing .landing-logo {
-  width: 2.5625rem;
-  height: 2.1875rem;
+  width: auto;
+  height: 2.5rem;
   object-fit: contain;
   flex-shrink: 0;
 }
@@ -106,9 +107,9 @@ let style = Style(/* css */ `
 }
 
 #landing .landing-product-name {
-  font-size: 0.78125rem;
-  font-weight: 600;
-  line-height: 1.25;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.2;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -141,7 +142,7 @@ let style = Style(/* css */ `
   display: inline-flex;
   align-items: center;
   min-height: 2.75rem;
-  padding: 0 0.5rem;
+  padding: 0 0.25rem;
   font-size: 0.875rem;
   font-weight: 500;
   white-space: nowrap;
@@ -174,7 +175,7 @@ let style = Style(/* css */ `
 
 #landing .landing-btn-small {
   min-height: 2.375rem;
-  padding: 0 0.75rem;
+  padding: 0 0.625rem;
   font-size: 0.8125rem;
 }
 
@@ -250,6 +251,26 @@ let style = Style(/* css */ `
   text-wrap: pretty;
 }
 
+#landing .landing-hero-devices {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4375rem;
+  font-size: 0.84375rem;
+  font-weight: 500;
+  line-height: 1.4;
+  color: rgba(255, 255, 255, 0.74);
+  text-wrap: pretty;
+}
+
+#landing .landing-hero-devices::before {
+  content: "";
+  width: 0.375rem;
+  height: 0.375rem;
+  border-radius: 50%;
+  background: var(--gold);
+  flex-shrink: 0;
+}
+
 #landing .landing-cta {
   display: flex;
   flex-direction: column;
@@ -297,101 +318,33 @@ let style = Style(/* css */ `
   height: 1.0625rem;
 }
 
-/* Preview placeholder */
+/* Preview illustration */
 #landing .landing-preview-stage {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.625rem;
   padding: 1.625rem 1.25rem 1.25rem;
 }
 
 #landing .landing-preview-frame {
   width: 100%;
-  max-width: 16rem;
-  padding: 0.5rem;
-  border-radius: 2.5rem;
-  background: #12001f;
-  border: 0.0625rem solid rgba(255, 255, 255, 0.22);
-  box-shadow: 0 1.5rem 3rem -0.5rem rgba(0, 0, 0, 0.5);
+  max-width: 21rem;
 }
 
-#landing .landing-preview-chrome {
-  display: none;
-}
-
-#landing .landing-preview-screen {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  aspect-ratio: 252 / 500;
-  padding: 1.25rem;
-  border-radius: 1.875rem;
-  background: #fff;
-  overflow: hidden;
-}
-
-#landing .landing-preview-placeholder {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.75rem;
-  text-align: center;
-  color: #4b3b66;
-}
-
-#landing .landing-preview-placeholder .landing-icon {
-  width: 2rem;
-  height: 2rem;
-  color: #6706ce;
-}
-
-#landing .landing-preview-title {
-  font-size: 0.90625rem;
-  font-weight: 600;
-  color: #2b1b45;
-}
-
-#landing .landing-preview-note {
-  font-size: 0.78125rem;
-  line-height: 1.5;
-  color: #6b5a85;
-}
-
-#landing .landing-skeleton {
-  display: flex;
-  flex-direction: column;
-  gap: 0.375rem;
-  width: 100%;
-  margin-top: 0.5rem;
-}
-
-#landing .landing-skeleton span {
+#landing .landing-preview-image {
   display: block;
-  height: 0.5rem;
-  border-radius: 100rem;
-  background: #ece7f6;
-}
-
-#landing .landing-skeleton span:nth-child(1) {
-  width: 72%;
-  margin-inline: auto;
-}
-
-#landing .landing-skeleton span:nth-child(2) {
-  width: 88%;
-  margin-inline: auto;
-}
-
-#landing .landing-skeleton span:nth-child(3) {
-  width: 56%;
-  margin-inline: auto;
+  width: 100%;
+  height: auto;
+  border-radius: 1rem;
+  -webkit-mask-image: linear-gradient(to bottom, #000 80%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 80%, transparent 100%);
 }
 
 /* Features */
 #landing .landing-features {
   background: var(--deep);
   padding: 2.75rem 0 0;
+  scroll-margin-top: 4rem;
 }
 
 #landing .landing-section-head {
@@ -733,13 +686,17 @@ let style = Style(/* css */ `
     gap: 2rem;
   }
 
+  #landing .landing-brand {
+    gap: 0.5625rem;
+  }
+
   #landing .landing-logo {
-    width: 2.875rem;
-    height: 2.4375rem;
+    width: auto;
+    height: 3rem;
   }
 
   #landing .landing-product-name {
-    font-size: 0.875rem;
+    font-size: 1.0625rem;
   }
 
   #landing .landing-nav {
@@ -800,6 +757,10 @@ let style = Style(/* css */ `
     max-width: 40rem;
   }
 
+  #landing .landing-hero-devices {
+    font-size: 0.9375rem;
+  }
+
   #landing .landing-cta {
     flex-direction: row;
     justify-content: center;
@@ -821,80 +782,18 @@ let style = Style(/* css */ `
   }
 
   #landing .landing-preview-frame {
-    max-width: 64rem;
-    padding: 0.5rem;
-    border-radius: 1.25rem;
-    background: rgba(255, 255, 255, 0.10);
-    border-color: rgba(255, 255, 255, 0.24);
-    box-shadow: 0 1.75rem 3.75rem -0.75rem rgba(18, 0, 36, 0.45);
-  }
-
-  #landing .landing-preview-chrome {
     display: flex;
+    justify-content: center;
     align-items: center;
-    gap: 0.4375rem;
-    height: 2.5rem;
-    padding: 0 1rem;
-    border-radius: 0.8125rem 0.8125rem 0 0;
-    background: #f3f0fa;
+    max-width: none;
+    padding: 0;
   }
 
-  #landing .landing-preview-dot {
-    width: 0.625rem;
-    height: 0.625rem;
-    border-radius: 50%;
-    flex-shrink: 0;
-  }
-
-  #landing .landing-preview-dot:nth-child(1) {
-    background: #ff6159;
-  }
-
-  #landing .landing-preview-dot:nth-child(2) {
-    background: #febc2e;
-  }
-
-  #landing .landing-preview-dot:nth-child(3) {
-    background: #28c840;
-  }
-
-  #landing .landing-preview-address {
-    margin-inline: auto;
-    padding: 0.25rem 0.875rem;
-    border-radius: 100rem;
-    background: rgba(36, 0, 64, 0.055);
-    font-size: 0.75rem;
-    font-weight: 500;
-    color: #5a4a75;
-    transform: translateX(-1.125rem);
-  }
-
-  #landing .landing-preview-screen {
-    aspect-ratio: 16 / 8.5;
-    border-radius: 0 0 0.8125rem 0.8125rem;
-    padding: 2rem;
-  }
-
-  #landing .landing-preview-placeholder {
-    gap: 0.875rem;
-  }
-
-  #landing .landing-preview-placeholder .landing-icon {
-    width: 2.5rem;
-    height: 2.5rem;
-  }
-
-  #landing .landing-preview-title {
-    font-size: 1.0625rem;
-  }
-
-  #landing .landing-preview-note {
-    font-size: 0.875rem;
-  }
-
-  #landing .landing-skeleton {
-    max-width: 24rem;
-    gap: 0.5rem;
+  #landing .landing-preview-image {
+    width: 30rem;
+    max-width: 100%;
+    height: auto;
+    border-radius: 1.25rem;
   }
 
   #landing .landing-features {
@@ -1037,6 +936,10 @@ let style = Style(/* css */ `
     height: 4.5rem;
   }
 
+  #landing .landing-features {
+    scroll-margin-top: 4.5rem;
+  }
+
   #landing .landing-hero {
     padding-top: 4.5rem;
   }
@@ -1069,6 +972,18 @@ let style = Style(/* css */ `
   #landing .landing-cta-band h2 {
     font-size: 2rem;
   }
+}
+`)
+
+let landingScrollScript = Script(/* javascript */ `
+function scrollToAnchor(event) {
+  var link = event.currentTarget || event.target.closest('a')
+  var href = link && link.getAttribute('href')
+  if (!href || href.charAt(0) !== '#') return
+  var target = document.querySelector(href)
+  if (!target) return
+  event.preventDefault()
+  target.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 `)
 
@@ -1170,7 +1085,7 @@ function Landing(attrs: {}, context: Context) {
                   <span class="landing-product-name">{config.site_name}</span>
                 </Link>
                 <nav class="landing-nav">
-                  <a href="#features">
+                  <a href="#features" onclick="scrollToAnchor(event)">
                     <Locale en="Features" zh_hk="功能" zh_cn="功能" />
                   </a>
                   <Link href="/gallery">
@@ -1220,6 +1135,13 @@ function Landing(attrs: {}, context: Context) {
                     zh_cn="上传数据、触控标注、训练并部署 — 一个无代码平台完成所有步骤。无需机器学习经验。"
                   />
                 </p>
+                <p class="landing-hero-devices">
+                  <Locale
+                    en="Works on phone, tablet, and desktop — no install."
+                    zh_hk="適用於手機、平板和電腦 — 無需安裝。"
+                    zh_cn="适用于手机、平板和电脑 — 无需安装。"
+                  />
+                </p>
               </div>
               <div class="landing-cta">
                 <Link
@@ -1246,38 +1168,21 @@ function Landing(attrs: {}, context: Context) {
 
             <div class="landing-preview-stage">
               <div class="landing-preview-frame">
-                <div class="landing-preview-chrome" aria-hidden="true">
-                  <span class="landing-preview-dot"></span>
-                  <span class="landing-preview-dot"></span>
-                  <span class="landing-preview-dot"></span>
-                  <span class="landing-preview-address">
-                    image-ai-builder.feelingss.ai
-                  </span>
-                </div>
-                <div class="landing-preview-screen">
-                  <div class="landing-preview-placeholder">
-                    <Icon name="images" />
-                    <p class="landing-preview-title">
-                      <Locale
-                        en="App preview"
-                        zh_hk="應用程式預覽"
-                        zh_cn="应用预览"
-                      />
-                    </p>
-                    <p class="landing-preview-note">
-                      <Locale
-                        en="Real screenshot coming soon"
-                        zh_hk="真實截圖即將加入"
-                        zh_cn="真实截图即将加入"
-                      />
-                    </p>
-                    <div class="landing-skeleton" aria-hidden="true">
-                      <span></span>
-                      <span></span>
-                      <span></span>
-                    </div>
-                  </div>
-                </div>
+                <img
+                  class="landing-preview-image"
+                  src="/landing-preview-app.png"
+                  alt={
+                    <Locale
+                      en="App preview showing bounding-box annotation"
+                      zh_hk="顯示邊界框標註的應用預覽"
+                      zh_cn="显示边界框标注的应用预览"
+                    />
+                  }
+                  width="504"
+                  height="380"
+                  loading="eager"
+                  decoding="async"
+                />
               </div>
             </div>
           </section>
@@ -1427,9 +1332,9 @@ function Landing(attrs: {}, context: Context) {
                   <span class="landing-chip">
                     <Icon name="monitor" />
                     <Locale
-                      en="Runs in your browser"
-                      zh_hk="在瀏覽器中運行"
-                      zh_cn="在浏览器中运行"
+                      en="Phone · Tablet · Desktop"
+                      zh_hk="手機 · 平板 · 電腦"
+                      zh_cn="手机 · 平板 · 电脑"
                     />
                   </span>
                   <span class="landing-chip">
@@ -1539,6 +1444,7 @@ function Landing(attrs: {}, context: Context) {
           </footer>
         </div>
       </ion-content>
+      {landingScrollScript}
     </>
   )
 }
