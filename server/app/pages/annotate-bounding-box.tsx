@@ -1386,11 +1386,9 @@ function updateAddButton() {
     if (window._editMode) {
       addBtn.querySelector('ion-icon').setAttribute('name', 'save')
       addBtn.setAttribute('title', 'Save Changes')
-      addBtn.style.backgroundColor = '#28a745' // Green for save
     } else {
       addBtn.querySelector('ion-icon').setAttribute('name', 'add')
       addBtn.setAttribute('title', 'Add Bounding Box')
-      addBtn.style.backgroundColor = '' // Reset to default
     }
   }
 }
