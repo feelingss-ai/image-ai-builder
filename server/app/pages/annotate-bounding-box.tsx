@@ -110,7 +110,6 @@ ion-select-option.conflicting-label {
 #minimap-panel.collapsed {
   flex: 0 0 auto;
   border-bottom: none;
-  background: #eef1f5;
 }
 #minimap-panel.collapsed #minimap-size-btn {
   display: none;
