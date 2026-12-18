@@ -15,7 +15,7 @@
 - [Auto collect + annotate workflow](./auto-collect-annotate-workflow.md)
 - [Cross-project transfer learning](./cross-project-transfer-learning.md) - agent proposal, not requested
 - [Landing page layout and brand improvements](./landing-page-layout-improvement.md) - design research + plan; umbrella brand now, product rename + domain migration deferred
-- [Video input support](./video-input-support.md) - research + plan for video upload with frame picker (reference: image-annotator.surge.sh); not implemented
+- [Video input support](./video-input-support.md) - research + plan for mobile-first video upload, frame picker, and content-based auto frame sampling (references: image-annotator.surge.sh, video-frame-extractor.surge.sh); not implemented
 
 ## Low priority
 
