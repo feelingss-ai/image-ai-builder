@@ -90,16 +90,73 @@ ion-select-option.conflicting-label {
 
 #editorContainer {
   position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: #eef1f5;
 }
-#editorContainer canvas {
-  width: 100%;
+#minimap-panel {
+  flex: 0 0 25%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: #f8f9fb;
+  border-bottom: 1px solid #d7dce2;
+}
+#minimap-panel.collapsed {
+  flex: 0 0 auto;
+}
+#minimap-bar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.25rem;
+  padding: 0.125rem 0.25rem;
+}
+.minimap-bar-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  border: none;
+  background: transparent;
+  color: #555;
+  font-size: 0.7rem;
+  line-height: 1rem;
+  padding: 0.15rem 0.4rem;
+  border-radius: 0.25rem;
+  cursor: pointer;
+}
+.minimap-bar-btn ion-icon {
+  font-size: 0.85rem;
+}
+#minimap-body {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+#minimap-panel.collapsed #minimap-body {
+  display: none;
 }
 #minimapCanvas {
-  height: calc(30dvh - 6rem);
+  display: block;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
+  cursor: pointer;
+}
+#preview-container {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: #eef1f5;
 }
 #previewCanvas {
-  height: calc(68dvh - 6rem);
+  display: block;
+  width: 100%;
+  height: 100%;
   object-fit: fill;
 }
 #bounding-box-select {
@@ -156,13 +213,9 @@ ion-popover.select-popover ion-radio-group ion-item ion-label {
   line-height: 20px !important;
 }
 
-#preview-container {
-  position: relative;
-}
-
 #cancel-edit-button {
   position: absolute;
-  top: 8px;
+  top: 2.75rem;
   right: 8px;
   z-index: 10;
   width: 25px;
@@ -225,7 +278,7 @@ ion-popover.select-popover ion-radio-group ion-item ion-label {
    distortion, preserving the correct proportions of the bounding box. */
 #editorContainer.fit-bounding-box #previewCanvas {
   width: 100%;
-  height: calc(68dvh - 6rem);
+  height: 100%;
   object-fit: contain;
 }
 
@@ -234,6 +287,14 @@ ion-popover.select-popover ion-radio-group ion-item ion-label {
    drag-ui touch handlers instead of being hijacked by the browser. */
 #previewCanvas {
   touch-action: none;
+}
+
+@media (max-width: 480px) {
+  #AnnotateBoundingBox ion-item {
+    --min-height: 2.25rem;
+    --padding-start: 0.5rem;
+    --padding-end: 0.5rem;
+  }
 }
 
 /* Button rows: use a smaller gap on small screens so all buttons stay visible */
@@ -1449,6 +1510,49 @@ function switchCanvasMode(mode) {
   }
 }
 
+function resizeEditorCanvases() {
+  let resize = () => {
+    if (typeof window.resizePreviewToCamera === 'function') {
+      window.resizePreviewToCamera()
+    } else if (typeof window.resizeCanvas === 'function') {
+      window.resizeCanvas({ lockToBox: false })
+    }
+  }
+  if (typeof requestAnimationFrame === 'function') {
+    requestAnimationFrame(resize)
+  } else {
+    setTimeout(resize, 0)
+  }
+}
+
+function updateMinimapControls() {
+  let panel = document.getElementById('minimap-panel')
+  if (!panel) return
+  let toggleBtn = document.getElementById('minimap-toggle-btn')
+  if (toggleBtn) {
+    let collapsed = panel.classList.contains('collapsed')
+    let state = collapsed ? 'collapsed' : 'open'
+    let label = toggleBtn.getAttribute('data-label-' + state) || ''
+    let title = toggleBtn.getAttribute('data-title-' + state) || label
+    toggleBtn.setAttribute('aria-expanded', String(!collapsed))
+    toggleBtn.setAttribute('aria-label', title)
+    toggleBtn.setAttribute('title', title)
+    let span = toggleBtn.querySelector('span')
+    if (span) span.textContent = label
+    let icon = toggleBtn.querySelector('ion-icon')
+    if (icon) icon.setAttribute('name', collapsed ? 'chevron-down' : 'chevron-up')
+  }
+}
+
+// Right control: show/hide the overview minimap body.
+function toggleMinimap() {
+  let panel = document.getElementById('minimap-panel')
+  if (!panel) return
+  panel.classList.toggle('collapsed')
+  updateMinimapControls()
+  resizeEditorCanvases()
+}
+
 window.setupEditorUI = setupEditorUI
 window.updateDeleteButton = updateDeleteButton
 window.updateBoundingBoxSelect = updateBoundingBoxSelect
@@ -1457,6 +1561,7 @@ window.selectBoundingBox = selectBoundingBox
 window.cancelEdit = cancelEdit
 window.updateCancelEditButtonVisibility = updateCancelEditButtonVisibility
 window.switchCanvasMode = switchCanvasMode
+window.toggleMinimap = toggleMinimap
 
 // Helper function to get project_id from URL params
 function getProjectId() {
@@ -1848,43 +1953,109 @@ function Main(
             })}
           </ion-select>
         </ion-item>
-        <div style="flex-grow: 1; overflow: hidden">
+        <div style="flex-grow: 1; min-height: 0; overflow: hidden">
           <div id="editorContainer">
-            <div id="bounding-box-select">
-              <ion-select
-                id="bounding_box_select"
-                placeholder={Locale(
-                  {
-                    en: 'Check Bounding Box',
-                    zh_hk: '檢查邊界框',
-                    zh_cn: '检查边界框',
-                  },
-                  context,
-                )}
-                interface="popover"
-              >
-                {/* Options will be populated dynamically */}
-              </ion-select>
+            <div id="minimap-panel">
+              <div id="minimap-bar">
+                <button
+                  id="minimap-toggle-btn"
+                  type="button"
+                  class="minimap-bar-btn"
+                  onclick="toggleMinimap()"
+                  aria-expanded="true"
+                  aria-label={Locale(
+                    {
+                      en: 'Collapse Minimap',
+                      zh_hk: '收起縮略圖',
+                      zh_cn: '收起缩略图',
+                    },
+                    context,
+                  )}
+                  title={Locale(
+                    {
+                      en: 'Collapse Minimap',
+                      zh_hk: '收起縮略圖',
+                      zh_cn: '收起缩略图',
+                    },
+                    context,
+                  )}
+                  data-label-open={Locale(
+                    {
+                      en: 'Hide',
+                      zh_hk: '隱藏',
+                      zh_cn: '隐藏',
+                    },
+                    context,
+                  )}
+                  data-label-collapsed={Locale(
+                    {
+                      en: 'Show',
+                      zh_hk: '顯示',
+                      zh_cn: '显示',
+                    },
+                    context,
+                  )}
+                  data-title-open={Locale(
+                    {
+                      en: 'Collapse Minimap',
+                      zh_hk: '收起縮略圖',
+                      zh_cn: '收起缩略图',
+                    },
+                    context,
+                  )}
+                  data-title-collapsed={Locale(
+                    {
+                      en: 'Show Minimap',
+                      zh_hk: '顯示縮略圖',
+                      zh_cn: '显示缩略图',
+                    },
+                    context,
+                  )}
+                >
+                  <ion-icon name="chevron-up"></ion-icon>
+                  <span>
+                    <Locale en="Hide" zh_hk="隱藏" zh_cn="隐藏" />
+                  </span>
+                </button>
+              </div>
+              <div id="minimap-body">
+                <canvas id="minimapCanvas"></canvas>
+              </div>
             </div>
-            <div id="canvas-mode-toggle">
-              <button
-                type="button"
-                data-mode="fitImage"
-                onclick="switchCanvasMode('fitImage')"
-              >
-                <Locale en="Fit Image" zh_hk="全圖" zh_cn="全图" />
-              </button>
-              <button
-                type="button"
-                data-mode="fitBoundingBox"
-                onclick="switchCanvasMode('fitBoundingBox')"
-              >
-                <Locale en="Fit Box" zh_hk="邊界框" zh_cn="边界框" />
-              </button>
-            </div>
-            <canvas id="minimapCanvas"></canvas>
             <div id="preview-container">
               <canvas id="previewCanvas"></canvas>
+              <div id="bounding-box-select">
+                <ion-select
+                  id="bounding_box_select"
+                  placeholder={Locale(
+                    {
+                      en: 'Check Bounding Box',
+                      zh_hk: '檢查邊界框',
+                      zh_cn: '检查边界框',
+                    },
+                    context,
+                  )}
+                  interface="popover"
+                >
+                  {/* Options will be populated dynamically */}
+                </ion-select>
+              </div>
+              <div id="canvas-mode-toggle">
+                <button
+                  type="button"
+                  data-mode="fitImage"
+                  onclick="switchCanvasMode('fitImage')"
+                >
+                  <Locale en="Fit Image" zh_hk="全圖" zh_cn="全图" />
+                </button>
+                <button
+                  type="button"
+                  data-mode="fitBoundingBox"
+                  onclick="switchCanvasMode('fitBoundingBox')"
+                >
+                  <Locale en="Fit Box" zh_hk="邊界框" zh_cn="边界框" />
+                </button>
+              </div>
               <button
                 id="cancel-edit-button"
                 onclick="cancelEdit()"
@@ -2179,6 +2350,7 @@ function ShowImage(attrs: {}, context: WsContext) {
         console.log('ShowImage: Found image, ensuring UI elements are visible');
         
         // Show canvases
+        document.getElementById('editorContainer').style.display = '';
         document.getElementById('minimapCanvas').style.display = 'block';
         document.getElementById('previewCanvas').style.display = 'block';
         
@@ -2241,6 +2413,7 @@ function ShowImage(attrs: {}, context: WsContext) {
         }
         
         // Hide canvases
+        document.getElementById('editorContainer').style.display = 'none';
         document.getElementById('minimapCanvas').style.display = 'none';
         document.getElementById('previewCanvas').style.display = 'none';
         
@@ -2822,6 +2995,7 @@ function SubmitBoundingBox(attrs: {}, context: WsContext) {
         document.getElementById('no-image-message').hidden = true;
         
         // Show canvases for the next image
+        document.getElementById('editorContainer').style.display = '';
         document.getElementById('minimapCanvas').style.display = 'block';
         document.getElementById('previewCanvas').style.display = 'block';
         
@@ -2855,6 +3029,7 @@ function SubmitBoundingBox(attrs: {}, context: WsContext) {
         document.getElementById('label_image').dataset.imageId = '';
         
         // Hide canvases
+        document.getElementById('editorContainer').style.display = 'none';
         document.getElementById('minimapCanvas').style.display = 'none';
         document.getElementById('previewCanvas').style.display = 'none';
         
@@ -2981,6 +3156,7 @@ function UndoBoundingBoxSubmission(attrs: {}, context: WsContext) {
       `
       document.getElementById('label_image').style.display = '';
       document.getElementById('no-image-message').hidden = true;
+      document.getElementById('editorContainer').style.display = '';
       document.getElementById('minimapCanvas').style.display = 'block';
       document.getElementById('previewCanvas').style.display = 'block';
       window.boundingBoxesData = null;
