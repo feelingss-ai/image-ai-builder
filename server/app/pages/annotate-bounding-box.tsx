@@ -226,6 +226,16 @@ ion-popover.select-popover ion-radio-group ion-item ion-label {
   gap: 1rem;
 }
 
+.bbox-button-row ion-button {
+  height: 2.75rem;
+  --padding-start: 0.5rem;
+  --padding-end: 0.5rem;
+}
+
+.bbox-button-row ion-button ion-icon {
+  font-size: 1.5rem;
+}
+
 @media (max-width: 480px) {
   .bbox-button-row {
     gap: 0.2rem;
@@ -1384,154 +1394,6 @@ function zoomOutImage() {
   }
 }
 
-// Function to zoom in vertically (only camera height)
-function zoomVerticalIn() {
-  console.log('zoomVerticalIn called')
-  
-  if (!window.camera) {
-    console.error('Camera not initialized')
-    return
-  }
-  
-  // Get current camera state
-  let camera = window.camera
-  
-  // Calculate zoom factor (reduce height by 5%)
-  let zoomFactor = 0.95
-  
-  // Update camera height only
-  let newHeight = camera.height * zoomFactor
-  
-  // Ensure minimum size to prevent zooming too much
-  let minSize = 0.1
-  if (newHeight < minSize) {
-    newHeight = minSize
-  }
-  
-  camera.height = newHeight
-  
-  // Keep the view within the image bounds
-  camera.y = Math.max(newHeight / 2, Math.min(1 - newHeight / 2, camera.y))
-  
-  // Force immediate re-render (resize preview to follow the zoom in fitBoundingBox mode)
-  if (typeof window.resizePreviewToCamera === 'function') {
-    window.resizePreviewToCamera()
-  } else if (typeof window.render === 'function') {
-    window.render()
-  }
-}
-
-// Function to zoom out vertically (only camera height)
-function zoomVerticalOut() {
-  console.log('zoomVerticalOut called')
-  
-  if (!window.camera) {
-    console.error('Camera not initialized')
-    return
-  }
-  
-  // Get current camera state
-  let camera = window.camera
-  
-  // Calculate zoom factor (increase height by 5%)
-  let zoomFactor = 1.05
-  
-  // Update camera height only
-  let newHeight = camera.height * zoomFactor
-  
-  // Ensure maximum size so we never zoom out past the full image
-  let maxSize = 1.0
-  if (newHeight > maxSize) {
-    newHeight = maxSize
-  }
-  
-  camera.height = newHeight
-  
-  // Keep the view within the image bounds
-  camera.y = Math.max(newHeight / 2, Math.min(1 - newHeight / 2, camera.y))
-  
-  // Force immediate re-render (resize preview to follow the zoom in fitBoundingBox mode)
-  if (typeof window.resizePreviewToCamera === 'function') {
-    window.resizePreviewToCamera()
-  } else if (typeof window.render === 'function') {
-    window.render()
-  }
-}
-
-// Function to zoom in horizontally (only camera width)
-function zoomHorizontalIn() {
-  console.log('zoomHorizontalIn called')
-  
-  if (!window.camera) {
-    console.error('Camera not initialized')
-    return
-  }
-  
-  // Get current camera state
-  let camera = window.camera
-  
-  // Calculate zoom factor (reduce width by 5%)
-  let zoomFactor = 0.95
-  
-  // Update camera width only
-  let newWidth = camera.width * zoomFactor
-  
-  // Ensure minimum size to prevent zooming too much
-  let minSize = 0.1
-  if (newWidth < minSize) {
-    newWidth = minSize
-  }
-  
-  camera.width = newWidth
-  
-  // Keep the view within the image bounds
-  camera.x = Math.max(newWidth / 2, Math.min(1 - newWidth / 2, camera.x))
-  
-  // Force immediate re-render (resize preview to follow the zoom in fitBoundingBox mode)
-  if (typeof window.resizePreviewToCamera === 'function') {
-    window.resizePreviewToCamera()
-  } else if (typeof window.render === 'function') {
-    window.render()
-  }
-}
-
-// Function to zoom out horizontally (only camera width)
-function zoomHorizontalOut() {
-  console.log('zoomHorizontalOut called')
-  
-  if (!window.camera) {
-    console.error('Camera not initialized')
-    return
-  }
-  
-  // Get current camera state
-  let camera = window.camera
-  
-  // Calculate zoom factor (increase width by 5%)
-  let zoomFactor = 1.05
-  
-  // Update camera width only
-  let newWidth = camera.width * zoomFactor
-  
-  // Ensure maximum size so we never zoom out past the full image
-  let maxSize = 1.0
-  if (newWidth > maxSize) {
-    newWidth = maxSize
-  }
-  
-  camera.width = newWidth
-  
-  // Keep the view within the image bounds
-  camera.x = Math.max(newWidth / 2, Math.min(1 - newWidth / 2, camera.x))
-  
-  // Force immediate re-render (resize preview to follow the zoom in fitBoundingBox mode)
-  if (typeof window.resizePreviewToCamera === 'function') {
-    window.resizePreviewToCamera()
-  } else if (typeof window.render === 'function') {
-    window.render()
-  }
-}
-
 // Interval id for press-and-hold repeating zoom.
 // NOTE: this must NOT be a top-level let/const. The page script is re-executed
 // on every ws update (SPA navigation) in the same global scope, and
@@ -2231,82 +2093,6 @@ function Main(
               <ion-icon name="contract" slot="icon-only"></ion-icon>
             </ion-button>
             <ion-button
-              color="secondary"
-              style="flex: 1;"
-              onmousedown="startZoom(zoomVerticalIn)"
-              onmouseup="stopZoom()"
-              onmouseleave="stopZoom()"
-              ontouchstart="startZoom(zoomVerticalIn)"
-              ontouchend="stopZoom()"
-              ontouchcancel="stopZoom()"
-              title={
-                <Locale
-                  en="Zoom In Vertically"
-                  zh_hk="上下放大"
-                  zh_cn="上下放大"
-                />
-              }
-            >
-              <ion-icon name="chevron-up" slot="icon-only"></ion-icon>
-            </ion-button>
-            <ion-button
-              color="tertiary"
-              style="flex: 1;"
-              onmousedown="startZoom(zoomVerticalOut)"
-              onmouseup="stopZoom()"
-              onmouseleave="stopZoom()"
-              ontouchstart="startZoom(zoomVerticalOut)"
-              ontouchend="stopZoom()"
-              ontouchcancel="stopZoom()"
-              title={
-                <Locale
-                  en="Zoom Out Vertically"
-                  zh_hk="上下縮小"
-                  zh_cn="上下缩小"
-                />
-              }
-            >
-              <ion-icon name="chevron-down" slot="icon-only"></ion-icon>
-            </ion-button>
-            <ion-button
-              color="secondary"
-              style="flex: 1;"
-              onmousedown="startZoom(zoomHorizontalIn)"
-              onmouseup="stopZoom()"
-              onmouseleave="stopZoom()"
-              ontouchstart="startZoom(zoomHorizontalIn)"
-              ontouchend="stopZoom()"
-              ontouchcancel="stopZoom()"
-              title={
-                <Locale
-                  en="Zoom In Horizontally"
-                  zh_hk="左右放大"
-                  zh_cn="左右放大"
-                />
-              }
-            >
-              <ion-icon name="chevron-back" slot="icon-only"></ion-icon>
-            </ion-button>
-            <ion-button
-              color="tertiary"
-              style="flex: 1;"
-              onmousedown="startZoom(zoomHorizontalOut)"
-              onmouseup="stopZoom()"
-              onmouseleave="stopZoom()"
-              ontouchstart="startZoom(zoomHorizontalOut)"
-              ontouchend="stopZoom()"
-              ontouchcancel="stopZoom()"
-              title={
-                <Locale
-                  en="Zoom Out Horizontally"
-                  zh_hk="左右縮小"
-                  zh_cn="左右缩小"
-                />
-              }
-            >
-              <ion-icon name="chevron-forward" slot="icon-only"></ion-icon>
-            </ion-button>
-            <ion-button
               color="medium"
               style="flex: 1;"
               onmousedown="startRotation(-1)"
@@ -2386,7 +2172,13 @@ function Main(
               style="flex: 1;"
               disabled={!has_undo}
               onclick="undoBoundingBoxSubmission()"
-              title={<Locale en="Undo last submission" zh_hk="還原上次提交" zh_cn="撤銷上次提交" />}
+              title={
+                <Locale
+                  en="Undo last submission"
+                  zh_hk="還原上次提交"
+                  zh_cn="撤銷上次提交"
+                />
+              }
             >
               <ion-icon name="arrow-undo" slot="icon-only"></ion-icon>
             </ion-button>
@@ -3253,14 +3045,20 @@ function UndoBoundingBoxSubmission(attrs: {}, context: WsContext) {
         zh_cn: '您必须登录才能撤销提交',
       })
 
-    let input = undoBoundingBoxSubmissionParser.parse(getContextFormBody(context))
+    let input = undoBoundingBoxSubmissionParser.parse(
+      getContextFormBody(context),
+    )
     let previous = select_previous_bounding_box_confirmation.get({
       user_id,
       label_id: input.label_id,
       project_id: input.project_id,
     })
     if (!previous) {
-      context.ws.send(['update-attrs', '#btn_undo_bounding_box', { disabled: true }])
+      context.ws.send([
+        'update-attrs',
+        '#btn_undo_bounding_box',
+        { disabled: true },
+      ])
       throws({
         en: 'No bounding box submission to undo',
         zh_hk: '沒有可還原的邊界框提交',
@@ -3312,7 +3110,7 @@ function UndoBoundingBoxSubmission(attrs: {}, context: WsContext) {
       'update-attrs',
       '#label_image',
       {
-        src: `/uploads/${image.filename}`,
+        'src': `/uploads/${image.filename}`,
         'data-image-id': image.id,
         'data-rotation': image.rotation || 0,
       },
