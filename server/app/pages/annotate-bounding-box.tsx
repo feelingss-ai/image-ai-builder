@@ -162,6 +162,30 @@ ion-select-option.conflicting-label {
   height: 100%;
   object-fit: fill;
 }
+#debugMessage {
+  position: absolute;
+  left: 50%;
+  bottom: 0.5rem;
+  transform: translateX(-50%);
+  z-index: 30;
+  max-width: calc(100% - 1rem);
+  padding: 0.4rem 0.75rem;
+  border-radius: 0.5rem;
+  background: rgba(34, 34, 34, 0.82);
+  color: #fff;
+  font-size: 0.85rem;
+  line-height: 1.3;
+  text-align: center;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+  pointer-events: none;
+  display: none;
+}
+#debugMessage.visible {
+  display: block;
+}
+#debugMessage > div:empty {
+  display: none;
+}
 #bounding-box-select {
   position: absolute;
   top: 8px;
@@ -1579,6 +1603,31 @@ function toggleMinimap() {
   resizeEditorCanvases()
 }
 
+// Show the status message as a floating toast and auto-dismiss it.
+function initDebugMessageAutoDismiss() {
+  let debugMsg = document.getElementById('debugMessage')
+  if (!debugMsg || debugMsg._debugObserver) return
+  let timer = null
+  let refresh = () => {
+    let text = debugMsg.textContent.trim()
+    debugMsg.classList.toggle('visible', !!text)
+    if (timer) {
+      clearTimeout(timer)
+      timer = null
+    }
+    if (text) {
+      timer = setTimeout(() => {
+        debugMsg.innerHTML = ''
+        debugMsg.classList.remove('visible')
+      }, 4000)
+    }
+  }
+  let observer = new MutationObserver(refresh)
+  observer.observe(debugMsg, { childList: true, subtree: true, characterData: true })
+  debugMsg._debugObserver = observer
+  refresh()
+}
+
 window.setupEditorUI = setupEditorUI
 window.updateDeleteButton = updateDeleteButton
 window.updateBoundingBoxSelect = updateBoundingBoxSelect
@@ -1589,6 +1638,7 @@ window.updateCancelEditButtonVisibility = updateCancelEditButtonVisibility
 window.switchCanvasMode = switchCanvasMode
 window.toggleMinimap = toggleMinimap
 window.toggleMinimapSize = toggleMinimapSize
+window.initDebugMessageAutoDismiss = initDebugMessageAutoDismiss
 
 // Helper function to get project_id from URL params
 function getProjectId() {
@@ -1615,6 +1665,7 @@ function isFromReview() {
 function initPage() {
   console.log('Page loaded, initializing with default label');
   initLabelConflicts();
+  initDebugMessageAutoDismiss();
   // If navigated from review page, update submit button tooltip
   if (isFromReview()) {
     const submitBtn = document.querySelector('ion-button[onclick="submitBoundingBoxes()"]');
@@ -2154,11 +2205,11 @@ function Main(
                 <ion-icon name="close"></ion-icon>
               </button>
             </div>
-          </div>
-          <div id="debugMessage">
-            <div id="debugStartMessage"></div>
-            <div id="debugMoveMessage"></div>
-            <div id="debugEndMessage"></div>
+            <div id="debugMessage">
+              <div id="debugStartMessage"></div>
+              <div id="debugMoveMessage"></div>
+              <div id="debugEndMessage"></div>
+            </div>
           </div>
           <img
             data-image-id={image?.id}
