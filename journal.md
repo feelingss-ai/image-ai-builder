@@ -134,4 +134,16 @@ In commit `5c3e0b4`, minimap collapse/size choices persist in `localStorage` und
 
 Type: event
 
-In commit `0e626aa`, removed the collapsed-only `border-bottom: none` override on `#minimap-panel.collapsed` so both shown and collapsed states keep the same `1px solid #d7dce2` border and `#f8f9fb` background. Verified at 390px iframe: expanded and collapsed both report same border top/bottom/background; label centered; Show/Collapse toggle rect identical (`314..382` width 68); preview height changes 479.25 ↔ 612.41; no overflow.
+In commit `0e626aa`, removed the collapsed-only `border-bottom: none` override on `#minimap-panel.collapsed` so both shown and collapsed states keep the same `1px solid #d7dce2` border and `#f8f9fb` background. Verified at 390px iframe: expanded and collapsed both report same border top/background; label centered; Show/Collapse toggle rect identical (`314..382` width 68); preview height changes 479.25 ↔ 612.41; no overflow.
+
+## [2026-12-18 23:19] #24 — Alt + wheel rotates the annotation view
+
+Type: event
+
+In commit `3cfeffd`, extended the `wheel` handler in `client/drag-ui.ts` so Alt/Option + scroll rotates the camera in 0.025-turn (1/40 turn, ~9°) steps (scroll up left, down right), updates `rotate_angle`, re-renders, leaves zoom dimensions/center unchanged, and calls `preventDefault()`. Existing mappings unchanged: plain wheel uniform zoom, Shift x-only, Ctrl/Meta y-only; rotate buttons still work. Verified via synthetic wheel events: alt wheel changes rotate `0 → 0.975 → 0.95` and back, deltaX fallback works, alt does not zoom, plain/shift/ctrl/meta still zoom, rotate button hold works, 390px iframe has no overflow/toolbar fits and zero console errors.
+
+## [2026-12-18 23:21] #25 — Remove rotate buttons; Reset becomes floating action button
+
+Type: event
+
+In commit `4bb62ae`, removed Rotate Left/Right buttons and the now-empty first toolbar row from `annotate-bounding-box.tsx`; toolbar is a single row with Add Bounding Box, Delete Selected Box, Undo last submission, Submit bounding box (4 × 86.4px wide, 44px tall at 386px iframe). Removed now-unused `rotateLeft`/`rotateRight` and press-hold `startRotation`/`stopRotation`/`_rotationLoop` handlers/listeners while keeping `_editMode`/`_editingBoundingBox` initialization. Moved Reset to a 44×44px floating action button `#reset-zoom-btn` at bottom-right of `#preview-container` with warning color (`rgb(255,196,9)`) black icon, shadow, localized title/aria `Reset`/`重設`/`重置`; updated drag-ui wheel comment. Verified at 386px/390px iframe: single toolbar row fits, FAB inside preview and above toolbar, no overflow, zero console errors; zoom/pan/Alt-wheel rotate then Reset restores camera to `{x:0.5,y:0.5,width:1,height:1,rotate:0}`; Alt+wheel rotation preserved; touch two-finger pinch still supports rotation in drag-ui (no dedicated rotate buttons now).
