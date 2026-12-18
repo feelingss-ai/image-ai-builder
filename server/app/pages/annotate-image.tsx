@@ -48,7 +48,7 @@ let imagePlugin = loadClientPlugin({
   entryFile: 'dist/client/image.js',
 })
 
-let pageTitle = <Locale en="Mark Images" zh_hk="標記圖片" zh_cn="标记图片" />
+let pageTitle = <Locale en="Label Images" zh_hk="標記圖片" zh_cn="标记图片" />
 
 let style = Style(/* css */ `
 /* Header: leave room for the back button and ellipsize the project title. */
