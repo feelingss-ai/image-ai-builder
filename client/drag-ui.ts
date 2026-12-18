@@ -268,8 +268,8 @@ function setupDragUI(options: {
   // zooming in fitBoundingBox mode so the canvas keeps matching the camera
   // view's aspect ratio instead of staying locked to the box size.
   function resizePreviewToCamera() {
-    // Clamp the camera position before computing the view. Zoom buttons
-    // (zoomInImage/zoomOutImage) change camera.width/height without clamping
+    // Clamp the camera position before computing the view. Zoom actions
+    // (wheel / pinch) change camera.width/height without clamping
     // camera.x/y, so a view that was panned near the image edge could show
     // blank space outside the image. The lockToBox path is excluded: it snaps
     // the camera to a box which may legitimately sit at the image edge.
