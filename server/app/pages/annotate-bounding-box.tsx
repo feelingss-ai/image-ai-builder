@@ -1373,6 +1373,27 @@ function enterEditMode(boundingBox) {
   window._editMode = true
   window._editingBoundingBox = { ...boundingBox } // Copy the bounding box data
   window.selectedBoundingBoxId = boundingBox.id
+
+  // Frame the selected box in Fit Box mode regardless of the previous view
+  // mode (e.g. Fit Image), matching the auto-edit-from-review entry path.
+  if (window._canvasMode !== 'fitBoundingBox') {
+    if (typeof window.switchCanvasMode === 'function') {
+      window.switchCanvasMode('fitBoundingBox')
+    }
+    if (window._canvasMode !== 'fitBoundingBox') {
+      window._canvasMode = 'fitBoundingBox'
+      let container = document.getElementById('editorContainer')
+      if (container) container.classList.add('fit-bounding-box')
+      document
+        .querySelectorAll('#canvas-mode-toggle button')
+        .forEach(btn => {
+          btn.classList.toggle(
+            'active',
+            btn.dataset.mode === 'fitBoundingBox',
+          )
+        })
+    }
+  }
   
   // Set camera to the bounding box position for editing
   if (window.camera) {
