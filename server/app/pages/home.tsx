@@ -335,9 +335,6 @@ let style = Style(/* css */ `
   display: block;
   width: 100%;
   height: auto;
-  border-radius: 2rem;
-  -webkit-mask-image: linear-gradient(to bottom, #000 95%, transparent 100%);
-  mask-image: linear-gradient(to bottom, #000 95%, transparent 100%);
 }
 
 /* Features */
@@ -793,7 +790,6 @@ let style = Style(/* css */ `
     width: 16rem;
     max-width: 100%;
     height: auto;
-    border-radius: 2.25rem;
   }
 
   #landing .landing-features {
