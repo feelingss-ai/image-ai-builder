@@ -117,3 +117,15 @@ Renamed the annotation page's `#debugMessage` container and hooks to `#statusMes
 Type: event
 
 In commit `251684c`, when `#minimap-panel` has `.collapsed`, `#minimap-size-btn` is hidden (CSS + `updateMinimapControls` `hidden` sync) and the minimap bar centers the remaining Show button; expanding restores both controls. Verified in 390px iframe: collapsed bar centered with only Show button, expanded bar shows Large/Default left and Hide right, no overflow, size state preserved across collapse/expand.
+
+## [2026-12-18 23:13] #21 — Minimap bar centered label, fixed toggle position, Large/Small wording and light-gray collapsed state
+
+Type: event
+
+Follow-up commits on `annotate-ui`: `1cceab6` centered the `Minimap` label absolutely in the bar, fixed `#minimap-toggle-btn` width (`4.25rem`) and right alignment (`margin-left:auto`) so its bounding rect is identical in expanded/collapsed states, and removed the collapsed divider line; `8b03a1e` changed the size toggle wording from Large/Default to Large/Small (en `Large`↔`Small`, zh-HK 大↔小, zh-CN 大↔小; attributes `data-label-small` / `data-title-small`, state `'small'`); `18bb8f4` removed the darker collapsed background override so hidden bar stays light gray (`rgb(248,249,251)`) matching expanded. Verified in 390px iframe: label centered (bar center 185.5), toggle rect identical before/after collapse (`299..367`, `91.41..112.19`), collapsed border none, no overflow.
+
+## [2026-12-18 23:13] #22 — Persist minimap state across refresh
+
+Type: event
+
+In commit `5c3e0b4`, minimap collapse/size choices persist in `localStorage` under `annotate:minimap-collapsed` (`'true'`/`'false'`) and `annotate:minimap-size` (`'large'`/`'small'`), with try/catch guards and defaults expanded/small when unset. `restoreMinimapPreference()` runs in `initPage()` to apply classes, `updateMinimapControls()` aria/labels/icons and `resizeEditorCanvases()`. Verified in 390px iframe with reload: large+collapsed restores `collapsed size-large` and Show button; small+expanded restores default expanded with Large button/Hide; storage keys match values and no overflow.
