@@ -44,9 +44,7 @@ let sweetAlertPlugin = loadClientPlugin({
   entryFile: 'dist/client/sweetalert.js',
 })
 
-let pageTitle = (
-  <Locale en="Annotate Bounding Box" zh_hk="標註邊界框" zh_cn="标注边界框" />
-)
+let pageTitle = <Locale en="Mark Boxes" zh_hk="標記框" zh_cn="标记框" />
 
 let style = Style(/* css */ `
 #AnnotateBoundingBox .bounding-box-area {
