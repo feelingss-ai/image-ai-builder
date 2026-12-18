@@ -193,9 +193,9 @@ function Landing(attrs: {}, context: Context) {
             </h1>
             <p>
               <Locale
-                en="Upload your data, annotate with touch, train, and deploy — all in one low-code platform. No ML experience required."
-                zh_hk="上傳數據、觸控標註、訓練並部署 — 一個低代碼平台完成所有步驟。無需機器學習經驗。"
-                zh_cn="上传数据、触控标注、训练并部署 — 一个低代码平台完成所有步骤。无需机器学习经验。"
+                en="Upload your data, annotate with touch, train, and deploy — all in one no-code platform. No ML experience required."
+                zh_hk="上傳數據、觸控標註、訓練並部署 — 一個無代碼平台完成所有步驟。無需機器學習經驗。"
+                zh_cn="上传数据、触控标注、训练并部署 — 一个无代码平台完成所有步骤。无需机器学习经验。"
               />
             </p>
             <div class="landing-cta">
@@ -260,9 +260,9 @@ function Landing(attrs: {}, context: Context) {
               <div class="icon">🚀</div>
               <h3>
                 <Locale
-                  en="Low-Code End to End"
-                  zh_hk="端到端低代碼"
-                  zh_cn="端到端低代码"
+                  en="No-Code End to End"
+                  zh_hk="端到端無代碼"
+                  zh_cn="端到端无代码"
                 />
               </h3>
               <p>
@@ -293,19 +293,19 @@ let route: LocaleVariants<ResolvedPageRoute> = {
   en: {
     title: config.site_name,
     description:
-      'Build custom AI models in your browser — touch-friendly annotation, training, and deployment in one low-code platform',
+      'Build custom AI models in your browser — touch-friendly annotation, training, and deployment in one no-code platform',
     node: prerender(<Landing />, { language: 'en' }),
   },
   zh_hk: {
     title: config.site_name,
     description:
-      '在瀏覽器中建構自訂 AI 模型 — 觸控標註、訓練和部署，一個低代碼平台完成',
+      '在瀏覽器中建構自訂 AI 模型 — 觸控標註、訓練和部署，一個無代碼平台完成',
     node: prerender(<Landing />, { language: 'zh_hk' }),
   },
   zh_cn: {
     title: config.site_name,
     description:
-      '在浏览器中构建自定义 AI 模型 — 触控标注、训练和部署，一个低代码平台完成',
+      '在浏览器中构建自定义 AI 模型 — 触控标注、训练和部署，一个无代码平台完成',
     node: prerender(<Landing />, { language: 'zh_cn' }),
   },
 }
