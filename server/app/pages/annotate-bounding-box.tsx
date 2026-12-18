@@ -44,9 +44,7 @@ let sweetAlertPlugin = loadClientPlugin({
   entryFile: 'dist/client/sweetalert.js',
 })
 
-let pageTitle = (
-  <Locale en="Annotate Bounding Box" zh_hk="標註邊界框" zh_cn="标注边界框" />
-)
+let pageTitle = <Locale en="Mark Boxes" zh_hk="標記框" zh_cn="标记框" />
 
 let style = Style(/* css */ `
 #AnnotateBoundingBox .bounding-box-area {
@@ -56,6 +54,25 @@ let style = Style(/* css */ `
 ion-select-option.conflicting-label {
   opacity: 0.5;
   text-decoration: line-through;
+}
+
+/* Header: leave room for the back button and keep the title single-line,
+   ellipsizing it instead of overlapping the back button on narrow screens. */
+#AnnotateBoundingBoxHeader ion-title {
+  min-width: 0;
+}
+
+#AnnotateBoundingBoxHeader ion-title.ios {
+  padding-inline: 6.5rem;
+}
+
+@media (max-width: 480px) {
+  #AnnotateBoundingBoxHeader ion-title.ios {
+    padding-inline: 3rem;
+  }
+  #AnnotateBoundingBoxHeader ion-button.ios-only span {
+    display: none;
+  }
 }
 
 #bounding_box_canvas {
@@ -73,17 +90,130 @@ ion-select-option.conflicting-label {
 
 #editorContainer {
   position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: #eef1f5;
 }
-#editorContainer canvas {
-  width: 100%;
+#minimap-panel {
+  flex: 0 0 25%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: #f8f9fb;
+  border-bottom: 1px solid #d7dce2;
+}
+#minimap-panel.size-large {
+  flex-basis: 40%;
+}
+#minimap-panel.collapsed {
+  flex: 0 0 auto;
+}
+#minimap-panel.collapsed #minimap-size-btn {
+  display: none;
+}
+#minimap-bar {
+  position: relative;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem;
+  height: 1.6rem;
+  box-sizing: border-box;
+  padding: 0 0.25rem;
+}
+#minimap-label {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 0.7rem;
+  line-height: 1rem;
+  font-weight: 600;
+  color: #555;
+  white-space: nowrap;
+  pointer-events: none;
+}
+#minimap-toggle-btn {
+  flex: 0 0 auto;
+  width: 4.25rem;
+  justify-content: center;
+  margin-left: auto;
+}
+.minimap-bar-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  border: none;
+  background: transparent;
+  color: #555;
+  font-size: 0.7rem;
+  line-height: 1rem;
+  padding: 0.15rem 0.4rem;
+  border-radius: 0.25rem;
+  cursor: pointer;
+}
+.minimap-bar-btn ion-icon {
+  font-size: 0.85rem;
+}
+#minimap-body {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+#minimap-panel.collapsed #minimap-body {
+  display: none;
 }
 #minimapCanvas {
-  height: calc(30dvh - 6rem);
+  display: block;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
+  cursor: pointer;
+}
+#preview-container {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: #eef1f5;
 }
 #previewCanvas {
-  height: calc(68dvh - 6rem);
+  display: block;
+  width: 100%;
+  height: 100%;
   object-fit: fill;
+}
+#statusMessage {
+  position: absolute;
+  left: 50%;
+  bottom: 0.5rem;
+  transform: translateX(-50%);
+  z-index: 30;
+  max-width: calc(100% - 1rem);
+  padding: 0.45rem 0.85rem;
+  border-radius: 0.6rem;
+  background: rgba(28, 36, 31, 0.92);
+  border: 1px solid rgba(123, 241, 168, 0.55);
+  color: #fff;
+  font-size: 0.85rem;
+  line-height: 1.3;
+  text-align: center;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+  pointer-events: none;
+  display: none;
+}
+#statusMessage.visible {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+#statusMessage::before {
+  content: '✓';
+  color: #7bf1a8;
+  font-weight: 700;
 }
 #bounding-box-select {
   position: absolute;
@@ -139,13 +269,9 @@ ion-popover.select-popover ion-radio-group ion-item ion-label {
   line-height: 20px !important;
 }
 
-#preview-container {
-  position: relative;
-}
-
 #cancel-edit-button {
   position: absolute;
-  top: 8px;
+  top: 2.75rem;
   right: 8px;
   z-index: 10;
   width: 25px;
@@ -173,6 +299,34 @@ ion-popover.select-popover ion-radio-group ion-item ion-label {
 
 #cancel-edit-button ion-icon {
   font-size: 18px;
+}
+
+#reset-zoom-btn {
+  position: absolute;
+  right: 0.75rem;
+  bottom: 0.75rem;
+  z-index: 20;
+  width: 2.75rem;
+  height: 2.75rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 50%;
+  background: var(--ion-color-warning, #ffc409);
+  color: var(--ion-color-warning-contrast, #000);
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  transition: transform 0.15s ease;
+}
+#reset-zoom-btn:hover {
+  transform: scale(1.05);
+}
+#reset-zoom-btn:active {
+  transform: scale(0.95);
+}
+#reset-zoom-btn ion-icon {
+  font-size: 1.5rem;
 }
 
 #canvas-mode-toggle {
@@ -208,7 +362,7 @@ ion-popover.select-popover ion-radio-group ion-item ion-label {
    distortion, preserving the correct proportions of the bounding box. */
 #editorContainer.fit-bounding-box #previewCanvas {
   width: 100%;
-  height: calc(68dvh - 6rem);
+  height: 100%;
   object-fit: contain;
 }
 
@@ -219,11 +373,29 @@ ion-popover.select-popover ion-radio-group ion-item ion-label {
   touch-action: none;
 }
 
+@media (max-width: 480px) {
+  #AnnotateBoundingBox ion-item {
+    --min-height: 2.25rem;
+    --padding-start: 0.5rem;
+    --padding-end: 0.5rem;
+  }
+}
+
 /* Button rows: use a smaller gap on small screens so all buttons stay visible */
 .bbox-button-row {
   display: flex;
   justify-content: space-between;
   gap: 1rem;
+}
+
+.bbox-button-row ion-button {
+  height: 2.75rem;
+  --padding-start: 0.5rem;
+  --padding-end: 0.5rem;
+}
+
+.bbox-button-row ion-button ion-icon {
+  font-size: 1.5rem;
 }
 
 @media (max-width: 480px) {
@@ -464,6 +636,21 @@ async function addBoundingBox() {
     if (window._editMode && window._editingBoundingBox) {
       // Update existing bounding box
       data.box_id = window._editingBoundingBox.id
+      // If the view was only opened (including context padding for tiny
+      // boxes) and not panned/zoomed, keep the original box bounds.
+      let initial = window._editInitialCamera
+      if (
+        initial &&
+        Math.abs(currentCamera.x - initial.x) < 1e-6 &&
+        Math.abs(currentCamera.y - initial.y) < 1e-6 &&
+        Math.abs(currentCamera.width - initial.width) < 1e-6 &&
+        Math.abs(currentCamera.height - initial.height) < 1e-6
+      ) {
+        data.x = window._editingBoundingBox.x
+        data.y = window._editingBoundingBox.y
+        data.width = window._editingBoundingBox.width
+        data.height = window._editingBoundingBox.height
+      }
       console.log('addBoundingBox: Updating existing box with ID:', data.box_id)
       emit('/annotate-bounding-box/updateBoundingBox', data)
       
@@ -508,10 +695,6 @@ async function setupEditorUI() {
   let label_image = document.getElementById('label_image')
   let minimapCanvas = document.getElementById('minimapCanvas')
   let previewCanvas = document.getElementById('previewCanvas')
-  let debugMessage = document.getElementById('debugMessage')
-  let debugStartMessage = document.getElementById('debugStartMessage')
-  let debugMoveMessage = document.getElementById('debugMoveMessage')
-  let debugEndMessage = document.getElementById('debugEndMessage')
   
   // Clear any existing touch listeners to prevent conflicts
   if (previewCanvas._dragUiListenersAttached) {
@@ -575,11 +758,6 @@ async function setupEditorUI() {
     image: label_image,
     minimap_canvas: minimapCanvas,
     preview_canvas: previewCanvas,
-
-    debugMessage: debugMessage,
-    debugStartMessage: debugStartMessage,
-    debugMoveMessage: debugMoveMessage,
-    debugEndMessage: debugEndMessage,
 
     bounding_boxes: bounding_boxes,
     resetCamera: imageChanged,
@@ -1162,26 +1340,87 @@ function undoBoundingBoxSubmission() {
   })
 }
 
+// Camera used when entering edit mode. In fitBoundingBox mode the camera is
+// the box itself; for a tiny box, show some surrounding context so the
+// preview is not a massively upscaled blurry crop. Large boxes stay exact.
+function getEditBoxCamera(boundingBox) {
+  let camera = {
+    x: boundingBox.x,
+    y: boundingBox.y,
+    width: boundingBox.width,
+    height: boundingBox.height,
+    rotate: boundingBox.rotate,
+    rotate_angle: boundingBox.rotate_angle || boundingBox.rotate * 2 * Math.PI,
+  }
+  if (window._canvasMode !== 'fitBoundingBox') return camera
+  let maxSize = Math.max(camera.width, camera.height)
+  let minTinySize = 0.3
+  if (maxSize < minTinySize) {
+    let minContextSize = 0.4
+    let marginFactor = 1.5
+    let scale = Math.max(marginFactor, minContextSize / maxSize)
+    camera.width = Math.min(1, camera.width * scale)
+    camera.height = Math.min(1, camera.height * scale)
+    camera.x = Math.min(1 - camera.width / 2, Math.max(camera.width / 2, camera.x))
+    camera.y = Math.min(1 - camera.height / 2, Math.max(camera.height / 2, camera.y))
+  }
+  return camera
+}
+
 // Function to enter edit mode for a bounding box
 function enterEditMode(boundingBox) {
   console.log('Entering edit mode for bounding box:', boundingBox)
   window._editMode = true
   window._editingBoundingBox = { ...boundingBox } // Copy the bounding box data
   window.selectedBoundingBoxId = boundingBox.id
+
+  // Frame the selected box in Fit Box mode regardless of the previous view
+  // mode (e.g. Fit Image), matching the auto-edit-from-review entry path.
+  if (window._canvasMode !== 'fitBoundingBox') {
+    if (typeof window.switchCanvasMode === 'function') {
+      window.switchCanvasMode('fitBoundingBox')
+    }
+    if (window._canvasMode !== 'fitBoundingBox') {
+      window._canvasMode = 'fitBoundingBox'
+      let container = document.getElementById('editorContainer')
+      if (container) container.classList.add('fit-bounding-box')
+      document
+        .querySelectorAll('#canvas-mode-toggle button')
+        .forEach(btn => {
+          btn.classList.toggle(
+            'active',
+            btn.dataset.mode === 'fitBoundingBox',
+          )
+        })
+    }
+  }
   
   // Set camera to the bounding box position for editing
   if (window.camera) {
-    window.camera.x = boundingBox.x
-    window.camera.y = boundingBox.y
-    window.camera.width = boundingBox.width
-    window.camera.height = boundingBox.height
-    window.camera.rotate = boundingBox.rotate
-    window.camera.rotate_angle = boundingBox.rotate_angle || (boundingBox.rotate * 2 * Math.PI)
+    let view = getEditBoxCamera(boundingBox)
+    window.camera.x = view.x
+    window.camera.y = view.y
+    window.camera.width = view.width
+    window.camera.height = view.height
+    window.camera.rotate = view.rotate
+    window.camera.rotate_angle = view.rotate_angle
+    window._editInitialCamera = {
+      x: window.camera.x,
+      y: window.camera.y,
+      width: window.camera.width,
+      height: window.camera.height,
+      rotate: window.camera.rotate,
+    }
   }
 
-  // In fitBoundingBox mode, resize canvas to the selected box
-  if (window._canvasMode === 'fitBoundingBox' && typeof window.resizeCanvas === 'function') {
-    window.resizeCanvas()
+  // In fitBoundingBox mode, resize canvas to the selected box view
+  // (lockToBox:false keeps the optional context padding around tiny boxes)
+  if (window._canvasMode === 'fitBoundingBox') {
+    if (typeof window.resizePreviewToCamera === 'function') {
+      window.resizePreviewToCamera()
+    } else if (typeof window.resizeCanvas === 'function') {
+      window.resizeCanvas({ lockToBox: false })
+    }
   }
   
   // Update the bounding box select dropdown to match the selected box
@@ -1203,6 +1442,7 @@ function exitEditMode() {
   console.log('Exiting edit mode')
   window._editMode = false
   window._editingBoundingBox = null
+  window._editInitialCamera = null
   window.selectedBoundingBoxId = undefined
   
   // Clear the bounding box select value when exiting edit mode
@@ -1271,290 +1511,10 @@ function updateAddButton() {
     if (window._editMode) {
       addBtn.querySelector('ion-icon').setAttribute('name', 'save')
       addBtn.setAttribute('title', 'Save Changes')
-      addBtn.style.backgroundColor = '#28a745' // Green for save
     } else {
       addBtn.querySelector('ion-icon').setAttribute('name', 'add')
       addBtn.setAttribute('title', 'Add Bounding Box')
-      addBtn.style.backgroundColor = '' // Reset to default
     }
-  }
-}
-
-// Function to zoom in the image by reducing camera width and height
-function zoomInImage() {
-  console.log('zoomInImage called')
-  
-  if (!window.camera) {
-    console.error('Camera not initialized')
-    return
-  }
-  
-  // Get current camera state
-  let camera = window.camera
-  console.log('zoomInImage: Current camera state:', camera)
-  
-  // Calculate zoom factor (reduce width and height by 5%)
-  let zoomFactor = 0.95
-  
-  // Update camera dimensions
-  let newWidth = camera.width * zoomFactor
-  let newHeight = camera.height * zoomFactor
-  
-  // Ensure minimum size to prevent zooming too much
-  let minSize = 0.1
-  if (newWidth < minSize) {
-    newWidth = minSize
-  }
-  if (newHeight < minSize) {
-    newHeight = minSize
-  }
-  
-  // Update camera state
-  camera.width = newWidth
-  camera.height = newHeight
-  
-  console.log('zoomInImage: Updated camera state:', camera)
-  
-  // Force immediate re-render (resize preview to follow the zoom in fitBoundingBox mode)
-  if (typeof window.resizePreviewToCamera === 'function') {
-    window.resizePreviewToCamera()
-  } else if (typeof window.render === 'function') {
-    window.render()
-    console.log('zoomInImage: Render function called')
-  } else {
-    console.error('zoomInImage: Render function not available')
-  }
-    
-  // Log the zoom operation
-  console.log('zoomInImage: Image zoomed in by', (1 - zoomFactor) * 100, '%')
-}
-
-// Function to zoom out the image by increasing camera width and height
-function zoomOutImage() {
-  console.log('zoomOutImage called')
-  
-  if (!window.camera) {
-    console.error('Camera not initialized')
-    return
-  }
-  
-  // Get current camera state
-  let camera = window.camera
-  console.log('zoomOutImage: Current camera state:', camera)
-  
-  // Calculate zoom factor (increase width and height by 5%)
-  let zoomFactor = 1.05
-  
-  // Update camera dimensions
-  let newWidth = camera.width * zoomFactor
-  let newHeight = camera.height * zoomFactor
-  
-  // Ensure maximum size to prevent zooming out too much
-  let maxSize = 1.0
-  if (newWidth > maxSize) {
-    newWidth = maxSize
-  }
-  if (newHeight > maxSize) {
-    newHeight = maxSize
-  }
-  
-  // Always allow zooming out, even if current size is 1.0
-  // Only prevent if we're already at max size
-  if (camera.width < maxSize || camera.height < maxSize) {
-    // Update camera state
-    camera.width = newWidth
-    camera.height = newHeight
-    
-    console.log('zoomOutImage: Updated camera state:', camera)
-    
-    // Force immediate re-render (resize preview to follow the zoom in fitBoundingBox mode)
-    if (typeof window.resizePreviewToCamera === 'function') {
-      window.resizePreviewToCamera()
-    } else if (typeof window.render === 'function') {
-      window.render()
-      console.log('zoomOutImage: Render function called')
-    } else {
-      console.error('zoomOutImage: Render function not available')
-    }
-    
-    // Log the zoom operation
-    console.log('zoomOutImage: Image zoomed out by', (zoomFactor - 1) * 100, '%')
-  } else {
-    console.log('zoomOutImage: Already at maximum zoom out level')
-  }
-}
-
-// Function to zoom in vertically (only camera height)
-function zoomVerticalIn() {
-  console.log('zoomVerticalIn called')
-  
-  if (!window.camera) {
-    console.error('Camera not initialized')
-    return
-  }
-  
-  // Get current camera state
-  let camera = window.camera
-  
-  // Calculate zoom factor (reduce height by 5%)
-  let zoomFactor = 0.95
-  
-  // Update camera height only
-  let newHeight = camera.height * zoomFactor
-  
-  // Ensure minimum size to prevent zooming too much
-  let minSize = 0.1
-  if (newHeight < minSize) {
-    newHeight = minSize
-  }
-  
-  camera.height = newHeight
-  
-  // Keep the view within the image bounds
-  camera.y = Math.max(newHeight / 2, Math.min(1 - newHeight / 2, camera.y))
-  
-  // Force immediate re-render (resize preview to follow the zoom in fitBoundingBox mode)
-  if (typeof window.resizePreviewToCamera === 'function') {
-    window.resizePreviewToCamera()
-  } else if (typeof window.render === 'function') {
-    window.render()
-  }
-}
-
-// Function to zoom out vertically (only camera height)
-function zoomVerticalOut() {
-  console.log('zoomVerticalOut called')
-  
-  if (!window.camera) {
-    console.error('Camera not initialized')
-    return
-  }
-  
-  // Get current camera state
-  let camera = window.camera
-  
-  // Calculate zoom factor (increase height by 5%)
-  let zoomFactor = 1.05
-  
-  // Update camera height only
-  let newHeight = camera.height * zoomFactor
-  
-  // Ensure maximum size so we never zoom out past the full image
-  let maxSize = 1.0
-  if (newHeight > maxSize) {
-    newHeight = maxSize
-  }
-  
-  camera.height = newHeight
-  
-  // Keep the view within the image bounds
-  camera.y = Math.max(newHeight / 2, Math.min(1 - newHeight / 2, camera.y))
-  
-  // Force immediate re-render (resize preview to follow the zoom in fitBoundingBox mode)
-  if (typeof window.resizePreviewToCamera === 'function') {
-    window.resizePreviewToCamera()
-  } else if (typeof window.render === 'function') {
-    window.render()
-  }
-}
-
-// Function to zoom in horizontally (only camera width)
-function zoomHorizontalIn() {
-  console.log('zoomHorizontalIn called')
-  
-  if (!window.camera) {
-    console.error('Camera not initialized')
-    return
-  }
-  
-  // Get current camera state
-  let camera = window.camera
-  
-  // Calculate zoom factor (reduce width by 5%)
-  let zoomFactor = 0.95
-  
-  // Update camera width only
-  let newWidth = camera.width * zoomFactor
-  
-  // Ensure minimum size to prevent zooming too much
-  let minSize = 0.1
-  if (newWidth < minSize) {
-    newWidth = minSize
-  }
-  
-  camera.width = newWidth
-  
-  // Keep the view within the image bounds
-  camera.x = Math.max(newWidth / 2, Math.min(1 - newWidth / 2, camera.x))
-  
-  // Force immediate re-render (resize preview to follow the zoom in fitBoundingBox mode)
-  if (typeof window.resizePreviewToCamera === 'function') {
-    window.resizePreviewToCamera()
-  } else if (typeof window.render === 'function') {
-    window.render()
-  }
-}
-
-// Function to zoom out horizontally (only camera width)
-function zoomHorizontalOut() {
-  console.log('zoomHorizontalOut called')
-  
-  if (!window.camera) {
-    console.error('Camera not initialized')
-    return
-  }
-  
-  // Get current camera state
-  let camera = window.camera
-  
-  // Calculate zoom factor (increase width by 5%)
-  let zoomFactor = 1.05
-  
-  // Update camera width only
-  let newWidth = camera.width * zoomFactor
-  
-  // Ensure maximum size so we never zoom out past the full image
-  let maxSize = 1.0
-  if (newWidth > maxSize) {
-    newWidth = maxSize
-  }
-  
-  camera.width = newWidth
-  
-  // Keep the view within the image bounds
-  camera.x = Math.max(newWidth / 2, Math.min(1 - newWidth / 2, camera.x))
-  
-  // Force immediate re-render (resize preview to follow the zoom in fitBoundingBox mode)
-  if (typeof window.resizePreviewToCamera === 'function') {
-    window.resizePreviewToCamera()
-  } else if (typeof window.render === 'function') {
-    window.render()
-  }
-}
-
-// Interval id for press-and-hold repeating zoom.
-// NOTE: this must NOT be a top-level let/const. The page script is re-executed
-// on every ws update (SPA navigation) in the same global scope, and
-// re-declaring a let/const throws "Identifier has already been declared",
-// which aborts the whole script (window.* assignments and initPage() never
-// run -> blank page). Keep the id on window so a re-run does not lose track
-// of an interval started by the previous run.
-if (typeof window._zoomIntervalId === 'undefined') {
-  window._zoomIntervalId = null
-}
-
-// Start a repeating zoom action (fires once immediately, then on an interval while held)
-function startZoom(zoomFn) {
-  stopZoom()
-  zoomFn()
-  window._zoomIntervalId = setInterval(zoomFn, 150)
-}
-
-// Stop the repeating zoom action
-function stopZoom() {
-  if (window._zoomIntervalId !== null) {
-    clearInterval(window._zoomIntervalId)
-    window._zoomIntervalId = null
   }
 }
 
@@ -1595,86 +1555,10 @@ function resetZoom() {
   console.log('resetZoom: Image zoom and position reset to original state')
 }
 
-function rotateLeft() {
-  console.log('rotateLeft called')
-  if (!window.camera) {
-    console.error('Camera not initialized')
-    return
-  }
-  let camera = window.camera
-  camera.rotate = (camera.rotate - 0.05) % 1
-  camera.rotate_angle = camera.rotate * 2 * Math.PI
-  if (typeof window.render === 'function') {
-    window.render()
-    console.log('rotateLeft: Render function called')
-  }
-}
-
-function rotateRight() {
-  console.log('rotateRight called')
-  if (!window.camera) {
-    console.error('Camera not initialized')
-    return
-  }
-  let camera = window.camera
-  camera.rotate = (camera.rotate + 0.05) % 1
-  camera.rotate_angle = camera.rotate * 2 * Math.PI
-  if (typeof window.render === 'function') {
-    window.render()
-    console.log('rotateRight: Render function called')
-  }
-}
-
-// --- Continuous rotation (press & hold) ---
 // Check if variables are already declared to prevent re-declaration errors
-if (typeof window._isRotating === 'undefined') {
-  window._isRotating = false
-  window._rotateDir = 0 // -1 (left) or +1 (right)
-  window._lastRotateTs = 0
-  window._rotationSpeedTurnsPerSecond = 0.25 // 0.25 turn = 90° per second
+if (typeof window._editMode === 'undefined') {
   window._editMode = false // Track if we're in edit mode
   window._editingBoundingBox = null // Store the bounding box being edited
-}
-
-function _rotationLoop(ts) {
-  if (!window._isRotating) return
-  if (!window._lastRotateTs) window._lastRotateTs = ts
-  const dt = (ts - window._lastRotateTs) / 1000
-  window._lastRotateTs = ts
-  if (window.camera) {
-    const cam = window.camera
-    cam.rotate = (cam.rotate + _rotateDir * _rotationSpeedTurnsPerSecond * dt + 1) % 1
-    cam.rotate_angle = cam.rotate * 2 * Math.PI
-    if (typeof window.render === 'function') window.render()
-  }
-  requestAnimationFrame(_rotationLoop)
-}
-
-function startRotation(dir) {
-  if (!window._isRotating) {
-    window._isRotating = true
-    window._rotateDir = dir
-    window._lastRotateTs = 0
-    requestAnimationFrame(_rotationLoop)
-  } else {
-    window._rotateDir = dir // allow switching direction while holding different button
-  }
-}
-
-function stopRotation() {
-  window._isRotating = false
-  window._rotateDir = 0
-  window._lastRotateTs = 0
-}
-
-// Safety: stop rotation if pointer released outside button or window loses focus
-// Only add event listeners once
-if (!window._rotationListenersAdded) {
-  window.addEventListener('pointerup', stopRotation)
-  window.addEventListener('pointercancel', stopRotation)
-  window.addEventListener('blur', stopRotation)
-  window.addEventListener('visibilitychange', () => { if (document.hidden) stopRotation() })
-  window._rotationListenersAdded = true
 }
 
 // Function to switch between fit-image and fit-bounding-box canvas modes
@@ -1700,6 +1584,128 @@ function switchCanvasMode(mode) {
   }
 }
 
+function resizeEditorCanvases() {
+  let resize = () => {
+    if (typeof window.resizePreviewToCamera === 'function') {
+      window.resizePreviewToCamera()
+    } else if (typeof window.resizeCanvas === 'function') {
+      window.resizeCanvas({ lockToBox: false })
+    }
+  }
+  if (typeof requestAnimationFrame === 'function') {
+    requestAnimationFrame(resize)
+  } else {
+    setTimeout(resize, 0)
+  }
+}
+
+function updateMinimapControls() {
+  let panel = document.getElementById('minimap-panel')
+  if (!panel) return
+  let sizeBtn = document.getElementById('minimap-size-btn')
+  if (sizeBtn) {
+    let large = panel.classList.contains('size-large')
+    let state = large ? 'large' : 'small'
+    let label = sizeBtn.getAttribute('data-label-' + state) || ''
+    let title = sizeBtn.getAttribute('data-title-' + state) || label
+    sizeBtn.hidden = panel.classList.contains('collapsed')
+    sizeBtn.setAttribute('aria-pressed', String(large))
+    sizeBtn.setAttribute('aria-label', title)
+    sizeBtn.setAttribute('title', title)
+    let span = sizeBtn.querySelector('span')
+    if (span) span.textContent = label
+    let icon = sizeBtn.querySelector('ion-icon')
+    if (icon) icon.setAttribute('name', large ? 'contract' : 'expand')
+  }
+  let toggleBtn = document.getElementById('minimap-toggle-btn')
+  if (toggleBtn) {
+    let collapsed = panel.classList.contains('collapsed')
+    let state = collapsed ? 'collapsed' : 'open'
+    let label = toggleBtn.getAttribute('data-label-' + state) || ''
+    let title = toggleBtn.getAttribute('data-title-' + state) || label
+    toggleBtn.setAttribute('aria-expanded', String(!collapsed))
+    toggleBtn.setAttribute('aria-label', title)
+    toggleBtn.setAttribute('title', title)
+    let span = toggleBtn.querySelector('span')
+    if (span) span.textContent = label
+    let icon = toggleBtn.querySelector('ion-icon')
+    if (icon) icon.setAttribute('name', collapsed ? 'chevron-down' : 'chevron-up')
+  }
+}
+
+function saveMinimapPreference(panel) {
+  try {
+    localStorage.setItem(
+      'annotate:minimap-collapsed',
+      panel.classList.contains('collapsed') ? 'true' : 'false',
+    )
+    localStorage.setItem(
+      'annotate:minimap-size',
+      panel.classList.contains('size-large') ? 'large' : 'small',
+    )
+  } catch (error) {}
+}
+
+function restoreMinimapPreference() {
+  let panel = document.getElementById('minimap-panel')
+  if (!panel) return
+  let collapsed = false
+  let large = false
+  try {
+    collapsed = localStorage.getItem('annotate:minimap-collapsed') === 'true'
+    large = localStorage.getItem('annotate:minimap-size') === 'large'
+  } catch (error) {}
+  panel.classList.toggle('collapsed', collapsed)
+  panel.classList.toggle('size-large', large)
+  updateMinimapControls()
+  resizeEditorCanvases()
+}
+
+// Left control: toggle the overview minimap between small and large.
+function toggleMinimapSize() {
+  let panel = document.getElementById('minimap-panel')
+  if (!panel) return
+  panel.classList.toggle('size-large')
+  updateMinimapControls()
+  saveMinimapPreference(panel)
+  resizeEditorCanvases()
+}
+
+// Right control: show/hide the overview minimap body.
+function toggleMinimap() {
+  let panel = document.getElementById('minimap-panel')
+  if (!panel) return
+  panel.classList.toggle('collapsed')
+  updateMinimapControls()
+  saveMinimapPreference(panel)
+  resizeEditorCanvases()
+}
+
+// Show the user-facing status message as a floating toast and auto-dismiss it.
+function initStatusMessageAutoDismiss() {
+  let statusMsg = document.getElementById('statusMessage')
+  if (!statusMsg || statusMsg._statusObserver) return
+  let timer = null
+  let refresh = () => {
+    let text = statusMsg.textContent.trim()
+    statusMsg.classList.toggle('visible', !!text)
+    if (timer) {
+      clearTimeout(timer)
+      timer = null
+    }
+    if (text) {
+      timer = setTimeout(() => {
+        statusMsg.innerHTML = ''
+        statusMsg.classList.remove('visible')
+      }, 4000)
+    }
+  }
+  let observer = new MutationObserver(refresh)
+  observer.observe(statusMsg, { childList: true, subtree: true, characterData: true })
+  statusMsg._statusObserver = observer
+  refresh()
+}
+
 window.setupEditorUI = setupEditorUI
 window.updateDeleteButton = updateDeleteButton
 window.updateBoundingBoxSelect = updateBoundingBoxSelect
@@ -1708,6 +1714,9 @@ window.selectBoundingBox = selectBoundingBox
 window.cancelEdit = cancelEdit
 window.updateCancelEditButtonVisibility = updateCancelEditButtonVisibility
 window.switchCanvasMode = switchCanvasMode
+window.toggleMinimap = toggleMinimap
+window.toggleMinimapSize = toggleMinimapSize
+window.initStatusMessageAutoDismiss = initStatusMessageAutoDismiss
 
 // Helper function to get project_id from URL params
 function getProjectId() {
@@ -1734,6 +1743,8 @@ function isFromReview() {
 function initPage() {
   console.log('Page loaded, initializing with default label');
   initLabelConflicts();
+  restoreMinimapPreference();
+  initStatusMessageAutoDismiss();
   // If navigated from review page, update submit button tooltip
   if (isFromReview()) {
     const submitBtn = document.querySelector('ion-button[onclick="submitBoundingBoxes()"]');
@@ -2099,43 +2110,172 @@ function Main(
             })}
           </ion-select>
         </ion-item>
-        <div style="flex-grow: 1; overflow: hidden">
+        <div style="flex-grow: 1; min-height: 0; overflow: hidden">
           <div id="editorContainer">
-            <div id="bounding-box-select">
-              <ion-select
-                id="bounding_box_select"
-                placeholder={Locale(
-                  {
-                    en: 'Check Bounding Box',
-                    zh_hk: '檢查邊界框',
-                    zh_cn: '检查边界框',
-                  },
-                  context,
-                )}
-                interface="popover"
-              >
-                {/* Options will be populated dynamically */}
-              </ion-select>
+            <div id="minimap-panel">
+              <div id="minimap-bar">
+                <button
+                  id="minimap-size-btn"
+                  type="button"
+                  class="minimap-bar-btn"
+                  onclick="toggleMinimapSize()"
+                  aria-pressed="false"
+                  aria-label={Locale(
+                    {
+                      en: 'Switch Minimap to Large',
+                      zh_hk: '將縮略圖切換為大',
+                      zh_cn: '将缩略图切换为大',
+                    },
+                    context,
+                  )}
+                  title={Locale(
+                    {
+                      en: 'Switch Minimap to Large',
+                      zh_hk: '將縮略圖切換為大',
+                      zh_cn: '将缩略图切换为大',
+                    },
+                    context,
+                  )}
+                  data-label-small={Locale(
+                    {
+                      en: 'Large',
+                      zh_hk: '大',
+                      zh_cn: '大',
+                    },
+                    context,
+                  )}
+                  data-label-large={Locale(
+                    {
+                      en: 'Small',
+                      zh_hk: '小',
+                      zh_cn: '小',
+                    },
+                    context,
+                  )}
+                  data-title-small={Locale(
+                    {
+                      en: 'Switch Minimap to Large',
+                      zh_hk: '將縮略圖切換為大',
+                      zh_cn: '将缩略图切换为大',
+                    },
+                    context,
+                  )}
+                  data-title-large={Locale(
+                    {
+                      en: 'Switch Minimap to Small',
+                      zh_hk: '將縮略圖切換為小',
+                      zh_cn: '将缩略图切换为小',
+                    },
+                    context,
+                  )}
+                >
+                  <ion-icon name="expand"></ion-icon>
+                  <span>
+                    <Locale en="Large" zh_hk="大" zh_cn="大" />
+                  </span>
+                </button>
+                <span id="minimap-label">
+                  <Locale en="Minimap" zh_hk="縮略圖" zh_cn="缩略图" />
+                </span>
+                <button
+                  id="minimap-toggle-btn"
+                  type="button"
+                  class="minimap-bar-btn"
+                  onclick="toggleMinimap()"
+                  aria-expanded="true"
+                  aria-label={Locale(
+                    {
+                      en: 'Collapse Minimap',
+                      zh_hk: '收起縮略圖',
+                      zh_cn: '收起缩略图',
+                    },
+                    context,
+                  )}
+                  title={Locale(
+                    {
+                      en: 'Collapse Minimap',
+                      zh_hk: '收起縮略圖',
+                      zh_cn: '收起缩略图',
+                    },
+                    context,
+                  )}
+                  data-label-open={Locale(
+                    {
+                      en: 'Hide',
+                      zh_hk: '隱藏',
+                      zh_cn: '隐藏',
+                    },
+                    context,
+                  )}
+                  data-label-collapsed={Locale(
+                    {
+                      en: 'Show',
+                      zh_hk: '顯示',
+                      zh_cn: '显示',
+                    },
+                    context,
+                  )}
+                  data-title-open={Locale(
+                    {
+                      en: 'Collapse Minimap',
+                      zh_hk: '收起縮略圖',
+                      zh_cn: '收起缩略图',
+                    },
+                    context,
+                  )}
+                  data-title-collapsed={Locale(
+                    {
+                      en: 'Show Minimap',
+                      zh_hk: '顯示縮略圖',
+                      zh_cn: '显示缩略图',
+                    },
+                    context,
+                  )}
+                >
+                  <ion-icon name="chevron-up"></ion-icon>
+                  <span>
+                    <Locale en="Hide" zh_hk="隱藏" zh_cn="隐藏" />
+                  </span>
+                </button>
+              </div>
+              <div id="minimap-body">
+                <canvas id="minimapCanvas"></canvas>
+              </div>
             </div>
-            <div id="canvas-mode-toggle">
-              <button
-                type="button"
-                data-mode="fitImage"
-                onclick="switchCanvasMode('fitImage')"
-              >
-                <Locale en="Fit Image" zh_hk="全圖" zh_cn="全图" />
-              </button>
-              <button
-                type="button"
-                data-mode="fitBoundingBox"
-                onclick="switchCanvasMode('fitBoundingBox')"
-              >
-                <Locale en="Fit Box" zh_hk="邊界框" zh_cn="边界框" />
-              </button>
-            </div>
-            <canvas id="minimapCanvas"></canvas>
             <div id="preview-container">
               <canvas id="previewCanvas"></canvas>
+              <div id="bounding-box-select">
+                <ion-select
+                  id="bounding_box_select"
+                  placeholder={Locale(
+                    {
+                      en: 'Check Bounding Box',
+                      zh_hk: '檢查邊界框',
+                      zh_cn: '检查边界框',
+                    },
+                    context,
+                  )}
+                  interface="popover"
+                >
+                  {/* Options will be populated dynamically */}
+                </ion-select>
+              </div>
+              <div id="canvas-mode-toggle">
+                <button
+                  type="button"
+                  data-mode="fitImage"
+                  onclick="switchCanvasMode('fitImage')"
+                >
+                  <Locale en="Fit Image" zh_hk="全圖" zh_cn="全图" />
+                </button>
+                <button
+                  type="button"
+                  data-mode="fitBoundingBox"
+                  onclick="switchCanvasMode('fitBoundingBox')"
+                >
+                  <Locale en="Fit Box" zh_hk="邊界框" zh_cn="边界框" />
+                </button>
+              </div>
               <button
                 id="cancel-edit-button"
                 onclick="cancelEdit()"
@@ -2146,12 +2286,23 @@ function Main(
               >
                 <ion-icon name="close"></ion-icon>
               </button>
+              <button
+                id="reset-zoom-btn"
+                type="button"
+                onclick="resetZoom()"
+                title={Locale(
+                  { en: 'Reset', zh_hk: '重設', zh_cn: '重置' },
+                  context,
+                )}
+                aria-label={Locale(
+                  { en: 'Reset', zh_hk: '重設', zh_cn: '重置' },
+                  context,
+                )}
+              >
+                <ion-icon name="refresh"></ion-icon>
+              </button>
             </div>
-          </div>
-          <div id="debugMessage">
-            <div id="debugStartMessage"></div>
-            <div id="debugMoveMessage"></div>
-            <div id="debugEndMessage"></div>
+            <div id="statusMessage" role="status" aria-live="polite"></div>
           </div>
           <img
             data-image-id={image?.id}
@@ -2205,152 +2356,6 @@ function Main(
         <div style="display: flex; flex-direction: column; gap: 0.5rem;">
           <div class="bbox-button-row">
             <ion-button
-              color="secondary"
-              style="flex: 1;"
-              onmousedown="startZoom(zoomInImage)"
-              onmouseup="stopZoom()"
-              onmouseleave="stopZoom()"
-              ontouchstart="startZoom(zoomInImage)"
-              ontouchend="stopZoom()"
-              ontouchcancel="stopZoom()"
-              title={<Locale en="Zoom In" zh_hk="放大" zh_cn="放大" />}
-            >
-              <ion-icon name="expand" slot="icon-only"></ion-icon>
-            </ion-button>
-            <ion-button
-              color="tertiary"
-              style="flex: 1;"
-              onmousedown="startZoom(zoomOutImage)"
-              onmouseup="stopZoom()"
-              onmouseleave="stopZoom()"
-              ontouchstart="startZoom(zoomOutImage)"
-              ontouchend="stopZoom()"
-              ontouchcancel="stopZoom()"
-              title={<Locale en="Zoom Out" zh_hk="縮小" zh_cn="缩小" />}
-            >
-              <ion-icon name="contract" slot="icon-only"></ion-icon>
-            </ion-button>
-            <ion-button
-              color="secondary"
-              style="flex: 1;"
-              onmousedown="startZoom(zoomVerticalIn)"
-              onmouseup="stopZoom()"
-              onmouseleave="stopZoom()"
-              ontouchstart="startZoom(zoomVerticalIn)"
-              ontouchend="stopZoom()"
-              ontouchcancel="stopZoom()"
-              title={
-                <Locale
-                  en="Zoom In Vertically"
-                  zh_hk="上下放大"
-                  zh_cn="上下放大"
-                />
-              }
-            >
-              <ion-icon name="chevron-up" slot="icon-only"></ion-icon>
-            </ion-button>
-            <ion-button
-              color="tertiary"
-              style="flex: 1;"
-              onmousedown="startZoom(zoomVerticalOut)"
-              onmouseup="stopZoom()"
-              onmouseleave="stopZoom()"
-              ontouchstart="startZoom(zoomVerticalOut)"
-              ontouchend="stopZoom()"
-              ontouchcancel="stopZoom()"
-              title={
-                <Locale
-                  en="Zoom Out Vertically"
-                  zh_hk="上下縮小"
-                  zh_cn="上下缩小"
-                />
-              }
-            >
-              <ion-icon name="chevron-down" slot="icon-only"></ion-icon>
-            </ion-button>
-            <ion-button
-              color="secondary"
-              style="flex: 1;"
-              onmousedown="startZoom(zoomHorizontalIn)"
-              onmouseup="stopZoom()"
-              onmouseleave="stopZoom()"
-              ontouchstart="startZoom(zoomHorizontalIn)"
-              ontouchend="stopZoom()"
-              ontouchcancel="stopZoom()"
-              title={
-                <Locale
-                  en="Zoom In Horizontally"
-                  zh_hk="左右放大"
-                  zh_cn="左右放大"
-                />
-              }
-            >
-              <ion-icon name="chevron-back" slot="icon-only"></ion-icon>
-            </ion-button>
-            <ion-button
-              color="tertiary"
-              style="flex: 1;"
-              onmousedown="startZoom(zoomHorizontalOut)"
-              onmouseup="stopZoom()"
-              onmouseleave="stopZoom()"
-              ontouchstart="startZoom(zoomHorizontalOut)"
-              ontouchend="stopZoom()"
-              ontouchcancel="stopZoom()"
-              title={
-                <Locale
-                  en="Zoom Out Horizontally"
-                  zh_hk="左右縮小"
-                  zh_cn="左右缩小"
-                />
-              }
-            >
-              <ion-icon name="chevron-forward" slot="icon-only"></ion-icon>
-            </ion-button>
-            <ion-button
-              color="medium"
-              style="flex: 1;"
-              onmousedown="startRotation(-1)"
-              onmouseup="stopRotation()"
-              onmouseleave="stopRotation()"
-              ontouchstart="startRotation(-1)"
-              ontouchend="stopRotation()"
-              ontouchcancel="stopRotation()"
-              title={
-                <Locale en="Rotate Left" zh_hk="向左旋轉" zh_cn="向左旋转" />
-              }
-            >
-              <ion-icon
-                name="refresh-circle"
-                style="transform: scaleX(-1);"
-                slot="icon-only"
-              ></ion-icon>
-            </ion-button>
-            <ion-button
-              color="medium"
-              style="flex: 1;"
-              onmousedown="startRotation(1)"
-              onmouseup="stopRotation()"
-              onmouseleave="stopRotation()"
-              ontouchstart="startRotation(1)"
-              ontouchend="stopRotation()"
-              ontouchcancel="stopRotation()"
-              title={
-                <Locale en="Rotate Right" zh_hk="向右旋轉" zh_cn="向右旋转" />
-              }
-            >
-              <ion-icon name="refresh-circle" slot="icon-only"></ion-icon>
-            </ion-button>
-            <ion-button
-              color="warning"
-              style="flex: 1;"
-              onclick="resetZoom()"
-              title={<Locale en="Reset" zh_hk="重設" zh_cn="重置" />}
-            >
-              <ion-icon name="refresh" slot="icon-only"></ion-icon>
-            </ion-button>
-          </div>
-          <div class="bbox-button-row">
-            <ion-button
               color="primary"
               style="flex: 1;"
               id="add-bounding-box-btn"
@@ -2386,7 +2391,13 @@ function Main(
               style="flex: 1;"
               disabled={!has_undo}
               onclick="undoBoundingBoxSubmission()"
-              title={<Locale en="Undo last submission" zh_hk="還原上次提交" zh_cn="撤銷上次提交" />}
+              title={
+                <Locale
+                  en="Undo last submission"
+                  zh_hk="還原上次提交"
+                  zh_cn="撤銷上次提交"
+                />
+              }
             >
               <ion-icon name="arrow-undo" slot="icon-only"></ion-icon>
             </ion-button>
@@ -2526,6 +2537,7 @@ function ShowImage(attrs: {}, context: WsContext) {
         console.log('ShowImage: Found image, ensuring UI elements are visible');
         
         // Show canvases
+        document.getElementById('editorContainer').style.display = '';
         document.getElementById('minimapCanvas').style.display = 'block';
         document.getElementById('previewCanvas').style.display = 'block';
         
@@ -2588,12 +2600,13 @@ function ShowImage(attrs: {}, context: WsContext) {
         }
         
         // Hide canvases
+        document.getElementById('editorContainer').style.display = 'none';
         document.getElementById('minimapCanvas').style.display = 'none';
         document.getElementById('previewCanvas').style.display = 'none';
         
-        // Clear debug messages
-        let debugMsgEl2 = document.getElementById('debugMessage');
-        if (debugMsgEl2) debugMsgEl2.innerHTML = '';
+        // Clear status message
+        let statusMsgEl2 = document.getElementById('statusMessage');
+        if (statusMsgEl2) statusMsgEl2.innerHTML = '';
         
         // Show completion message (already rendered in Main function)
         document.getElementById('no-image-message').hidden = false;
@@ -2760,7 +2773,7 @@ function AddBoundingBox(attrs: {}, context: WsContext) {
     // Send success message to client
     context.ws.send([
       'update-text',
-      '#debugMessage',
+      '#statusMessage',
       `Bounding box added successfully! ID: ${result!.id}`,
     ])
 
@@ -2828,7 +2841,7 @@ function DeleteBoundingBox(attrs: {}, context: WsContext) {
     // Send success message first
     context.ws.send([
       'update-text',
-      '#debugMessage',
+      '#statusMessage',
       `Bounding box deleted successfully!`,
     ])
 
@@ -3004,7 +3017,7 @@ function UpdateBoundingBox(attrs: {}, context: WsContext) {
     // Send success message
     context.ws.send([
       'update-text',
-      '#debugMessage',
+      '#statusMessage',
       `Bounding box updated successfully!`,
     ])
 
@@ -3110,11 +3123,11 @@ function SubmitBoundingBox(attrs: {}, context: WsContext) {
       `
       console.log('Bounding boxes submitted successfully!');
       // Show brief success message
-      let debugMsgEl = document.getElementById('debugMessage');
-      if (debugMsgEl) {
-        debugMsgEl.textContent = 'Submitted successfully!';
+      let statusMsgEl = document.getElementById('statusMessage');
+      if (statusMsgEl) {
+        statusMsgEl.textContent = 'Submitted successfully!';
         setTimeout(() => {
-          debugMsgEl.textContent = '';
+          statusMsgEl.textContent = '';
         }, 3000);
       }
       
@@ -3169,6 +3182,7 @@ function SubmitBoundingBox(attrs: {}, context: WsContext) {
         document.getElementById('no-image-message').hidden = true;
         
         // Show canvases for the next image
+        document.getElementById('editorContainer').style.display = '';
         document.getElementById('minimapCanvas').style.display = 'block';
         document.getElementById('previewCanvas').style.display = 'block';
         
@@ -3202,12 +3216,13 @@ function SubmitBoundingBox(attrs: {}, context: WsContext) {
         document.getElementById('label_image').dataset.imageId = '';
         
         // Hide canvases
+        document.getElementById('editorContainer').style.display = 'none';
         document.getElementById('minimapCanvas').style.display = 'none';
         document.getElementById('previewCanvas').style.display = 'none';
         
-        // Clear debug messages
-        let debugMsgEl3 = document.getElementById('debugMessage');
-        if (debugMsgEl3) debugMsgEl3.innerHTML = '';
+        // Clear status message
+        let statusMsgEl3 = document.getElementById('statusMessage');
+        if (statusMsgEl3) statusMsgEl3.innerHTML = '';
         
         // Show completion message (already rendered in Main function)
         document.getElementById('no-image-message').hidden = false;
@@ -3253,14 +3268,20 @@ function UndoBoundingBoxSubmission(attrs: {}, context: WsContext) {
         zh_cn: '您必须登录才能撤销提交',
       })
 
-    let input = undoBoundingBoxSubmissionParser.parse(getContextFormBody(context))
+    let input = undoBoundingBoxSubmissionParser.parse(
+      getContextFormBody(context),
+    )
     let previous = select_previous_bounding_box_confirmation.get({
       user_id,
       label_id: input.label_id,
       project_id: input.project_id,
     })
     if (!previous) {
-      context.ws.send(['update-attrs', '#btn_undo_bounding_box', { disabled: true }])
+      context.ws.send([
+        'update-attrs',
+        '#btn_undo_bounding_box',
+        { disabled: true },
+      ])
       throws({
         en: 'No bounding box submission to undo',
         zh_hk: '沒有可還原的邊界框提交',
@@ -3312,7 +3333,7 @@ function UndoBoundingBoxSubmission(attrs: {}, context: WsContext) {
       'update-attrs',
       '#label_image',
       {
-        src: `/uploads/${image.filename}`,
+        'src': `/uploads/${image.filename}`,
         'data-image-id': image.id,
         'data-rotation': image.rotation || 0,
       },
@@ -3322,6 +3343,7 @@ function UndoBoundingBoxSubmission(attrs: {}, context: WsContext) {
       `
       document.getElementById('label_image').style.display = '';
       document.getElementById('no-image-message').hidden = true;
+      document.getElementById('editorContainer').style.display = '';
       document.getElementById('minimapCanvas').style.display = 'block';
       document.getElementById('previewCanvas').style.display = 'block';
       window.boundingBoxesData = null;
@@ -3350,11 +3372,11 @@ let routes = {
         node: (
           <>
             {style}
-            <ion-header>
+            <ion-header id="AnnotateBoundingBoxHeader">
               <ion-toolbar>
                 <ProjectPageBackButton />
                 <ion-title role="heading" aria-level="1">
-                  {pageTitle}
+                  <ProjectPageTitle t={pageTitle} short />
                 </ion-title>
               </ion-toolbar>
             </ion-header>

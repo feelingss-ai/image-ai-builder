@@ -48,9 +48,24 @@ let imagePlugin = loadClientPlugin({
   entryFile: 'dist/client/image.js',
 })
 
-let pageTitle = <Locale en="Annotate Image" zh_hk="標註圖片" zh_cn="注释图像" />
+let pageTitle = <Locale en="Label Images" zh_hk="標記圖片" zh_cn="标记图片" />
 
 let style = Style(/* css */ `
+/* Header: leave room for the back button and ellipsize the project title. */
+#AnnotateImageHeader ion-title {
+  min-width: 0;
+}
+#AnnotateImageHeader ion-title.ios {
+  padding-inline: 6.5rem;
+}
+@media (max-width: 480px) {
+  #AnnotateImageHeader ion-title.ios {
+    padding-inline: 3rem;
+  }
+  #AnnotateImageHeader ion-button.ios-only span {
+    display: none;
+  }
+}
 #AnnotateImage .control-buttons ion-button {
   flex-grow: 1;
   margin: 0;
@@ -523,7 +538,7 @@ document.addEventListener('keyup', function(event) {
 let page = (
   <>
     {style}
-    <ion-header>
+    <ion-header id="AnnotateImageHeader">
       <ion-toolbar>
         <ProjectPageBackButton />
         <ion-title role="heading" aria-level="1">

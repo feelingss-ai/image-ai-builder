@@ -75,3 +75,93 @@ With larger icon-only controls, user asked to show the complete phone illustrati
 Type: event
 
 Synced `public/landing-preview-app.png` with design workstream's latest phone illustration (`landing-preview-mobile.png` / `preview-mobile.png`, 539x1029, 62,346 bytes, md5 `f59acd20e04f8cbb5b82791e34d135f3`, bezel/shadow fix) and updated `img` width/height attributes in `home.tsx` from 538x1028 to 539x1029. CSS sizing (15rem mobile / 16rem desktop, height auto), full-phone display with no fade/border/bg/chrome unchanged. Commit `2ddb6de` on `landing-page-redesign`; prettier + `npm run build:server` passed; page 200 with updated attrs, served image 200 with matching md5; Playwright default-window check via 390px/1280px iframes confirmed natural 539x1029, mask none, border-radius 0, wrapper transparent, full phone visible, Features anchor at ~64px, zero console errors.
+
+## [2026-12-18 22:45] #14 — Annotation toolbar matches landing illustration
+
+Type: event
+
+On branch `annotate-ui` (worktree `/home/beenotung/workspace/local/annotate-ui`, preview on `:8103`), removed the four axis-zoom chevron buttons (vertical/horizontal zoom in/out) from the first `.bbox-button-row` in `server/app/pages/annotate-bounding-box.tsx` and deleted their now-unreferenced `zoomVerticalIn/Out` and `zoomHorizontalIn/Out` script functions (commit `5c8d26b`). The remaining toolbar keeps Zoom In, Zoom Out, Rotate Left, Rotate Right, Reset in row 1 and Add Bounding Box, Delete, Undo, Submit in row 2, with a shared 2.75rem button height, 0.5rem horizontal padding and 1.5rem icons. Pre-existing prettier drift in the same file was formatted so `prettier --check` passes. Verified `npm run build:server` and build:client, plus Playwright in an isolated context (shared browser localhost cookies collide across preview ports) at default window and a 390px iframe: 5/4 buttons per row, no chevron icons, 44px height / 24px icon font, no horizontal overflow, zero console errors, and working zoom/rotate/reset hold buttons, wheel zoom, mouse-drag pan, touch-drag pan and pinch zoom.
+
+## [2026-12-18 22:46] #15 — Remove zoom buttons from annotation toolbar
+
+Type: event
+
+Removed Zoom In and Zoom Out buttons from the first `.bbox-button-row` in `annotate-bounding-box.tsx` (commit `cacb371`) since mouse wheel and touch pinch/drag already zoom; row 1 now has Rotate Left, Rotate Right, Reset, row 2 unchanged (4 buttons). Deleted now-unreferenced `zoomInImage`/`zoomOutImage` and press-hold `startZoom`/`stopZoom` helpers; updated the stale comment in `client/drag-ui.ts`. Verified at 390px iframe: 3/4 buttons, no overflow, zero console errors, rotate/reset/wheel/drag/pinch still work.
+
+## [2026-12-18 22:47] #16 — Modifier + wheel axis zoom in drag-ui
+
+Type: event
+
+Updated the `wheel` listener in `client/drag-ui.ts` (commit `af238d0`): plain wheel zooms width+height uniformly, Shift+wheel changes width only (x-axis), Ctrl/Meta(Cmd)+wheel changes height only (y-axis); all keep the camera view center with existing per-axis min/max clamps (`1/naturalWidth..1`, `1/naturalHeight..1`), fall back to `deltaX` when browsers report Shift+wheel as horizontal scroll, and call `preventDefault()`. Note: macOS trackpad pinch is delivered as Ctrl+wheel, so pinch there zooms y-only; Alt+wheel could be added later if needed. Verified by synthetic wheel events (plain/shift/ctrl/meta/deltaX fallback/clamps) and touch pinch/drag still working.
+
+## [2026-12-18 22:48] #17 — Annotation header no overlap + title shortened
+
+Type: event
+
+Fixed iOS/narrow header overlap in `annotate-bounding-box.tsx` (commit `ec045ec`): header uses `#AnnotateBoundingBoxHeader` + `ProjectPageTitle ... short`, reserves padding for the back button, keeps title single-line with ellipsis, and hides the iOS back-button text under 480px. Later shortened the visible page/route/project title to "Mark Boxes" (zh-HK 標記框, zh-CN 标记框) while keeping route `/annotate-bounding-box` and identifiers; verified at 390px iframe with dog pose and long "Rock Paper Scissors Hand Gesture" project title: no overlap, ellipsis works, no horizontal overflow.
+
+## [2026-12-18 22:59] #18 — Mobile annotation layout, minimap controls, tiny-box context, status toast and save colour
+
+Type: event
+
+Split across commits `f76ba84` (title), `989f2ea` (mobile preview + minimap show/collapse), `b7cdf78` (minimap large/default size), `2cbb2a6` (status toast), `f94a6e3` (add/save primary color), `647d966` (tiny-box context padding) on `annotate-ui`: (1) made `#editorContainer` a full-height flex column with minimap panel + flex preview so the lower zoom view fills space; (2) added minimap header bar with direct left toggle Large (40%) ↔ Default (25%) and right toggle Hide/Show (collapsed = bar only), updating icon/title/aria state and calling `resizePreviewToCamera()` after layout changes; (3) moved canvas overlays (`#bounding-box-select`, `#canvas-mode-toggle`) over the preview and moved `#debugMessage` to a floating dark auto-dismiss toast (4s) inside the editor; (4) in `fitBoundingBox` edit mode, tiny boxes (<0.3 normalized) open with 1.5× margin / 0.4 min context so the preview is not massively upscaled/blurry, while unchanged save preserves original box bounds; existing 1-pixel zoom floor kept (native-pixel clamp would prevent drawing tiny boxes); (5) removed inline green `backgroundColor` on Add/Save, keeping Ionic `color="primary"` with save icon/title. Verified at 375px default context and 390px iframe: toolbar rows 52px fit bottom, no overflow, zero console errors; direct size/collapse controls change minimap/preview heights (159.8→255.6→25.8 panel; 479.3→383.4→613.2 preview); debug toast visible inside editor and auto-dismisses; tiny box edit view padded; wheel/shift/ctrl/meta, drag pan, touch pinch/drag and rotate/reset work; no-image state toggles editor visibility.
+
+## [2026-12-18 23:07] #19 — Rename annotation status message to user-facing toast
+
+Type: event
+
+Renamed the annotation page's `#debugMessage` container and hooks to `#statusMessage` (`role="status"`, `aria-live="polite"`) in commit `8d161f0`: CSS selectors, `initStatusMessageAutoDismiss`/MutationObserver logic, server `update-text` targets and clear handlers all updated; removed unused legacy `debugStartMessage`/`debugMoveMessage`/`debugEndMessage` children and wiring from this page while leaving generic drag-ui debug option names untouched. Styled the toast as a friendly notification chip with a green ✓ prefix, subtle green border and dark background, auto-dismissing after 4s. Verified 390px iframe (no overflow, toolbar fits, no `#debugMessage`, toast inside editor above toolbar) and build/prettier.
+
+## [2026-12-18 23:08] #20 — Hide minimap size toggle when collapsed
+
+Type: event
+
+In commit `251684c`, when `#minimap-panel` has `.collapsed`, `#minimap-size-btn` is hidden (CSS + `updateMinimapControls` `hidden` sync) and the minimap bar centers the remaining Show button; expanding restores both controls. Verified in 390px iframe: collapsed bar centered with only Show button, expanded bar shows Large/Default left and Hide right, no overflow, size state preserved across collapse/expand.
+
+## [2026-12-18 23:13] #21 — Minimap bar centered label, fixed toggle position, Large/Small wording and light-gray collapsed state
+
+Type: event
+
+Follow-up commits on `annotate-ui`: `1cceab6` centered the `Minimap` label absolutely in the bar, fixed `#minimap-toggle-btn` width (`4.25rem`) and right alignment (`margin-left:auto`) so its bounding rect is identical in expanded/collapsed states, and removed the collapsed divider line; `8b03a1e` changed the size toggle wording from Large/Default to Large/Small (en `Large`↔`Small`, zh-HK 大↔小, zh-CN 大↔小; attributes `data-label-small` / `data-title-small`, state `'small'`); `18bb8f4` removed the darker collapsed background override so hidden bar stays light gray (`rgb(248,249,251)`) matching expanded. Verified in 390px iframe: label centered (bar center 185.5), toggle rect identical before/after collapse (`299..367`, `91.41..112.19`), collapsed border none, no overflow.
+
+## [2026-12-18 23:13] #22 — Persist minimap state across refresh
+
+Type: event
+
+In commit `5c3e0b4`, minimap collapse/size choices persist in `localStorage` under `annotate:minimap-collapsed` (`'true'`/`'false'`) and `annotate:minimap-size` (`'large'`/`'small'`), with try/catch guards and defaults expanded/small when unset. `restoreMinimapPreference()` runs in `initPage()` to apply classes, `updateMinimapControls()` aria/labels/icons and `resizeEditorCanvases()`. Verified in 390px iframe with reload: large+collapsed restores `collapsed size-large` and Show button; small+expanded restores default expanded with Large button/Hide; storage keys match values and no overflow.
+
+## [2026-12-18 23:16] #23 — Keep minimap border consistent in both shown and collapsed states
+
+Type: event
+
+In commit `0e626aa`, removed the collapsed-only `border-bottom: none` override on `#minimap-panel.collapsed` so both shown and collapsed states keep the same `1px solid #d7dce2` border and `#f8f9fb` background. Verified at 390px iframe: expanded and collapsed both report same border top/background; label centered; Show/Collapse toggle rect identical (`314..382` width 68); preview height changes 479.25 ↔ 612.41; no overflow.
+
+## [2026-12-18 23:19] #24 — Alt + wheel rotates the annotation view
+
+Type: event
+
+In commit `3cfeffd`, extended the `wheel` handler in `client/drag-ui.ts` so Alt/Option + scroll rotates the camera in 0.025-turn (1/40 turn, ~9°) steps (scroll up left, down right), updates `rotate_angle`, re-renders, leaves zoom dimensions/center unchanged, and calls `preventDefault()`. Existing mappings unchanged: plain wheel uniform zoom, Shift x-only, Ctrl/Meta y-only; rotate buttons still work. Verified via synthetic wheel events: alt wheel changes rotate `0 → 0.975 → 0.95` and back, deltaX fallback works, alt does not zoom, plain/shift/ctrl/meta still zoom, rotate button hold works, 390px iframe has no overflow/toolbar fits and zero console errors.
+
+## [2026-12-18 23:21] #25 — Remove rotate buttons; Reset becomes floating action button
+
+Type: event
+
+In commit `4bb62ae`, removed Rotate Left/Right buttons and the now-empty first toolbar row from `annotate-bounding-box.tsx`; toolbar is a single row with Add Bounding Box, Delete Selected Box, Undo last submission, Submit bounding box (4 × 86.4px wide, 44px tall at 386px iframe). Removed now-unused `rotateLeft`/`rotateRight` and press-hold `startRotation`/`stopRotation`/`_rotationLoop` handlers/listeners while keeping `_editMode`/`_editingBoundingBox` initialization. Moved Reset to a 44×44px floating action button `#reset-zoom-btn` at bottom-right of `#preview-container` with warning color (`rgb(255,196,9)`) black icon, shadow, localized title/aria `Reset`/`重設`/`重置`; updated drag-ui wheel comment. Verified at 386px/390px iframe: single toolbar row fits, FAB inside preview and above toolbar, no overflow, zero console errors; zoom/pan/Alt-wheel rotate then Reset restores camera to `{x:0.5,y:0.5,width:1,height:1,rotate:0}`; Alt+wheel rotation preserved; touch two-finger pinch still supports rotation in drag-ui (no dedicated rotate buttons now).
+
+## [2026-12-18 23:28] #26 — Frame selected box correctly when editing from dropdown
+
+Type: event
+
+In commit `d3e0cb3`, fixed edit-mode framing when selecting a box from `#bounding_box_select`: `enterEditMode` now switches to Fit Box mode first (`switchCanvasMode('fitBoundingBox')` with manual fallback), then computes `getEditBoxCamera(boundingBox)`, applies padded context for tiny boxes, and calls `resizePreviewToCamera()`. Root cause: when the page was in Fit Image mode, edit entry skipped Fit Box canvas sizing (`object-fit:fill` at natural image pixels, no context padding) and showed a distorted/wrong zoom compared with auto-edit from review or minimap edit. Verified actual dropdown UI clicks in Fit Image mode: box 4 → camera `{x:.656,y:.336,w:.2615,h:.4}`, preview 375×382; box 6 → `{x:.66,y:.397,w:.2345,h:.4}`, preview 353×401; box 2 → `{x:.2,y:.742,w:.4,h:.2133}`, preview 375×133; large synthetic boxes 0.5×0.5 and tall 0.05×0.6 kept exact camera (no padding), mode active button Fit Box, object-fit contain.
+
+## [2026-12-18 23:33] #27 — Shorten image annotation page title to Mark Images
+
+Type: event
+
+Changed `server/app/pages/annotate-image.tsx` `pageTitle` from Annotate Image to `Mark Images` (zh-HK `標記圖片`, zh-CN `标记图片`), keeping route `/annotate-image` and IDs unchanged. Added `#AnnotateImageHeader` CSS matching the bounding-box page: title `min-width:0`, iOS `padding-inline` space for back button + ellipsis, and hidden iOS back text under 480px. Verified 390px iframe at `/annotate-image?project=2`: header `Mark Images - dog pose`, document title same, back button right 40.9 vs title content left 48 (no overlap), no ellipsis needed; with long project title header `Mark Images - Rock Paper Scissors Hand Gesture` ellipsized (403 vs 290) with no overlap/overflow; console 0 errors.
+
+## [2026-12-18 23:46] #28 — Rename image annotation page title to Label Images
+
+Type: event
+
+In commit `e7ef5bc`, changed `pageTitle` in `server/app/pages/annotate-image.tsx` from `Mark Images` to `Label Images` (localized strings kept as zh-HK `標記圖片`, zh-CN `标记图片`; route `/annotate-image` and IDs unchanged). Verified 390px iframe at `/annotate-image?project=2`: document/header title `Label Images - dog pose`, back button right 40.9 vs title content left 48 (no overlap), not ellipsized, no horizontal overflow; prettier and build:server passed.

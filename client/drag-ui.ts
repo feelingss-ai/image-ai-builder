@@ -268,8 +268,8 @@ function setupDragUI(options: {
   // zooming in fitBoundingBox mode so the canvas keeps matching the camera
   // view's aspect ratio instead of staying locked to the box size.
   function resizePreviewToCamera() {
-    // Clamp the camera position before computing the view. Zoom buttons
-    // (zoomInImage/zoomOutImage) change camera.width/height without clamping
+    // Clamp the camera position before computing the view. Zoom actions
+    // (wheel / pinch) change camera.width/height without clamping
     // camera.x/y, so a view that was panned near the image edge could show
     // blank space outside the image. The lockToBox path is excluded: it snaps
     // the camera to a box which may legitimately sit at the image edge.
@@ -576,20 +576,47 @@ function setupDragUI(options: {
 
     // Mouse wheel zooms around the center of the current image view. Keep the
     // camera center fixed while changing its dimensions so the image does not
-    // drift toward a corner during zoom.
+    // drift toward a corner during zoom. Plain wheel zooms both axes; Shift
+    // restricts zoom to width (x-only), Ctrl/Meta (Cmd) restricts zoom to
+    // height (y-only), and Alt (Option) rotates the view in 1/40-turn steps.
+    // Some browsers report Shift+wheel as
+    // horizontal scroll (deltaX), so fall back to deltaX when deltaY is zero.
     cameraCanvas.addEventListener(
       'wheel',
       event => {
         event.preventDefault()
-        const factor = event.deltaY < 0 ? 0.9 : 1.1
-        camera.width = Math.max(
-          1 / image.naturalWidth,
-          Math.min(1, camera.width * factor),
-        )
-        camera.height = Math.max(
-          1 / image.naturalHeight,
-          Math.min(1, camera.height * factor),
-        )
+        const delta = event.deltaY || event.deltaX
+        if (event.altKey) {
+          const rotateStep = 0.025
+          camera.rotate =
+            (((camera.rotate + (delta < 0 ? -rotateStep : rotateStep)) % 1) +
+              1) %
+            1
+          camera.rotate_angle = camera.rotate * 2 * Math.PI
+          render()
+          return
+        }
+        const factor = delta < 0 ? 0.9 : 1.1
+        if (event.ctrlKey || event.metaKey) {
+          camera.height = Math.max(
+            1 / image.naturalHeight,
+            Math.min(1, camera.height * factor),
+          )
+        } else if (event.shiftKey) {
+          camera.width = Math.max(
+            1 / image.naturalWidth,
+            Math.min(1, camera.width * factor),
+          )
+        } else {
+          camera.width = Math.max(
+            1 / image.naturalWidth,
+            Math.min(1, camera.width * factor),
+          )
+          camera.height = Math.max(
+            1 / image.naturalHeight,
+            Math.min(1, camera.height * factor),
+          )
+        }
         resizePreviewToCamera()
       },
       { passive: false },
