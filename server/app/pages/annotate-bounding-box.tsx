@@ -162,16 +162,17 @@ ion-select-option.conflicting-label {
   height: 100%;
   object-fit: fill;
 }
-#debugMessage {
+#statusMessage {
   position: absolute;
   left: 50%;
   bottom: 0.5rem;
   transform: translateX(-50%);
   z-index: 30;
   max-width: calc(100% - 1rem);
-  padding: 0.4rem 0.75rem;
-  border-radius: 0.5rem;
-  background: rgba(34, 34, 34, 0.82);
+  padding: 0.45rem 0.85rem;
+  border-radius: 0.6rem;
+  background: rgba(28, 36, 31, 0.92);
+  border: 1px solid rgba(123, 241, 168, 0.55);
   color: #fff;
   font-size: 0.85rem;
   line-height: 1.3;
@@ -180,11 +181,15 @@ ion-select-option.conflicting-label {
   pointer-events: none;
   display: none;
 }
-#debugMessage.visible {
-  display: block;
+#statusMessage.visible {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
 }
-#debugMessage > div:empty {
-  display: none;
+#statusMessage::before {
+  content: '✓';
+  color: #7bf1a8;
+  font-weight: 700;
 }
 #bounding-box-select {
   position: absolute;
@@ -638,10 +643,6 @@ async function setupEditorUI() {
   let label_image = document.getElementById('label_image')
   let minimapCanvas = document.getElementById('minimapCanvas')
   let previewCanvas = document.getElementById('previewCanvas')
-  let debugMessage = document.getElementById('debugMessage')
-  let debugStartMessage = document.getElementById('debugStartMessage')
-  let debugMoveMessage = document.getElementById('debugMoveMessage')
-  let debugEndMessage = document.getElementById('debugEndMessage')
   
   // Clear any existing touch listeners to prevent conflicts
   if (previewCanvas._dragUiListenersAttached) {
@@ -705,11 +706,6 @@ async function setupEditorUI() {
     image: label_image,
     minimap_canvas: minimapCanvas,
     preview_canvas: previewCanvas,
-
-    debugMessage: debugMessage,
-    debugStartMessage: debugStartMessage,
-    debugMoveMessage: debugMoveMessage,
-    debugEndMessage: debugEndMessage,
 
     bounding_boxes: bounding_boxes,
     resetCamera: imageChanged,
@@ -1657,28 +1653,28 @@ function toggleMinimap() {
   resizeEditorCanvases()
 }
 
-// Show the status message as a floating toast and auto-dismiss it.
-function initDebugMessageAutoDismiss() {
-  let debugMsg = document.getElementById('debugMessage')
-  if (!debugMsg || debugMsg._debugObserver) return
+// Show the user-facing status message as a floating toast and auto-dismiss it.
+function initStatusMessageAutoDismiss() {
+  let statusMsg = document.getElementById('statusMessage')
+  if (!statusMsg || statusMsg._statusObserver) return
   let timer = null
   let refresh = () => {
-    let text = debugMsg.textContent.trim()
-    debugMsg.classList.toggle('visible', !!text)
+    let text = statusMsg.textContent.trim()
+    statusMsg.classList.toggle('visible', !!text)
     if (timer) {
       clearTimeout(timer)
       timer = null
     }
     if (text) {
       timer = setTimeout(() => {
-        debugMsg.innerHTML = ''
-        debugMsg.classList.remove('visible')
+        statusMsg.innerHTML = ''
+        statusMsg.classList.remove('visible')
       }, 4000)
     }
   }
   let observer = new MutationObserver(refresh)
-  observer.observe(debugMsg, { childList: true, subtree: true, characterData: true })
-  debugMsg._debugObserver = observer
+  observer.observe(statusMsg, { childList: true, subtree: true, characterData: true })
+  statusMsg._statusObserver = observer
   refresh()
 }
 
@@ -1692,7 +1688,7 @@ window.updateCancelEditButtonVisibility = updateCancelEditButtonVisibility
 window.switchCanvasMode = switchCanvasMode
 window.toggleMinimap = toggleMinimap
 window.toggleMinimapSize = toggleMinimapSize
-window.initDebugMessageAutoDismiss = initDebugMessageAutoDismiss
+window.initStatusMessageAutoDismiss = initStatusMessageAutoDismiss
 
 // Helper function to get project_id from URL params
 function getProjectId() {
@@ -1719,7 +1715,7 @@ function isFromReview() {
 function initPage() {
   console.log('Page loaded, initializing with default label');
   initLabelConflicts();
-  initDebugMessageAutoDismiss();
+  initStatusMessageAutoDismiss();
   // If navigated from review page, update submit button tooltip
   if (isFromReview()) {
     const submitBtn = document.querySelector('ion-button[onclick="submitBoundingBoxes()"]');
@@ -2259,11 +2255,7 @@ function Main(
                 <ion-icon name="close"></ion-icon>
               </button>
             </div>
-            <div id="debugMessage">
-              <div id="debugStartMessage"></div>
-              <div id="debugMoveMessage"></div>
-              <div id="debugEndMessage"></div>
-            </div>
+            <div id="statusMessage" role="status" aria-live="polite"></div>
           </div>
           <img
             data-image-id={image?.id}
@@ -2609,9 +2601,9 @@ function ShowImage(attrs: {}, context: WsContext) {
         document.getElementById('minimapCanvas').style.display = 'none';
         document.getElementById('previewCanvas').style.display = 'none';
         
-        // Clear debug messages
-        let debugMsgEl2 = document.getElementById('debugMessage');
-        if (debugMsgEl2) debugMsgEl2.innerHTML = '';
+        // Clear status message
+        let statusMsgEl2 = document.getElementById('statusMessage');
+        if (statusMsgEl2) statusMsgEl2.innerHTML = '';
         
         // Show completion message (already rendered in Main function)
         document.getElementById('no-image-message').hidden = false;
@@ -2778,7 +2770,7 @@ function AddBoundingBox(attrs: {}, context: WsContext) {
     // Send success message to client
     context.ws.send([
       'update-text',
-      '#debugMessage',
+      '#statusMessage',
       `Bounding box added successfully! ID: ${result!.id}`,
     ])
 
@@ -2846,7 +2838,7 @@ function DeleteBoundingBox(attrs: {}, context: WsContext) {
     // Send success message first
     context.ws.send([
       'update-text',
-      '#debugMessage',
+      '#statusMessage',
       `Bounding box deleted successfully!`,
     ])
 
@@ -3022,7 +3014,7 @@ function UpdateBoundingBox(attrs: {}, context: WsContext) {
     // Send success message
     context.ws.send([
       'update-text',
-      '#debugMessage',
+      '#statusMessage',
       `Bounding box updated successfully!`,
     ])
 
@@ -3128,11 +3120,11 @@ function SubmitBoundingBox(attrs: {}, context: WsContext) {
       `
       console.log('Bounding boxes submitted successfully!');
       // Show brief success message
-      let debugMsgEl = document.getElementById('debugMessage');
-      if (debugMsgEl) {
-        debugMsgEl.textContent = 'Submitted successfully!';
+      let statusMsgEl = document.getElementById('statusMessage');
+      if (statusMsgEl) {
+        statusMsgEl.textContent = 'Submitted successfully!';
         setTimeout(() => {
-          debugMsgEl.textContent = '';
+          statusMsgEl.textContent = '';
         }, 3000);
       }
       
@@ -3225,9 +3217,9 @@ function SubmitBoundingBox(attrs: {}, context: WsContext) {
         document.getElementById('minimapCanvas').style.display = 'none';
         document.getElementById('previewCanvas').style.display = 'none';
         
-        // Clear debug messages
-        let debugMsgEl3 = document.getElementById('debugMessage');
-        if (debugMsgEl3) debugMsgEl3.innerHTML = '';
+        // Clear status message
+        let statusMsgEl3 = document.getElementById('statusMessage');
+        if (statusMsgEl3) statusMsgEl3.innerHTML = '';
         
         // Show completion message (already rendered in Main function)
         document.getElementById('no-image-message').hidden = false;
