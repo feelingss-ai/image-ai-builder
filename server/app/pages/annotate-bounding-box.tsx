@@ -109,20 +109,40 @@ ion-select-option.conflicting-label {
 }
 #minimap-panel.collapsed {
   flex: 0 0 auto;
-}
-#minimap-panel.collapsed #minimap-bar {
-  justify-content: center;
+  border-bottom: none;
+  background: #eef1f5;
 }
 #minimap-panel.collapsed #minimap-size-btn {
   display: none;
 }
 #minimap-bar {
+  position: relative;
   flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.25rem;
-  padding: 0.125rem 0.25rem;
+  height: 1.6rem;
+  box-sizing: border-box;
+  padding: 0 0.25rem;
+}
+#minimap-label {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 0.7rem;
+  line-height: 1rem;
+  font-weight: 600;
+  color: #555;
+  white-space: nowrap;
+  pointer-events: none;
+}
+#minimap-toggle-btn {
+  flex: 0 0 auto;
+  width: 4.25rem;
+  justify-content: center;
+  margin-left: auto;
 }
 .minimap-bar-btn {
   display: inline-flex;
@@ -2152,6 +2172,9 @@ function Main(
                     <Locale en="Large" zh_hk="大" zh_cn="大" />
                   </span>
                 </button>
+                <span id="minimap-label">
+                  <Locale en="Minimap" zh_hk="縮略圖" zh_cn="缩略图" />
+                </span>
                 <button
                   id="minimap-toggle-btn"
                   type="button"
