@@ -25,3 +25,9 @@ Type: decision
 Status: current
 
 User confirmed the product will be renamed later and the domain changed at that time. Keep "Image AI Builder" and the existing `image-ai-builder.feelingss.ai` subdomain for now; build the redesigned landing with a neutral Feelings AI umbrella lockup in the header, keep the product name centralized in `config.site_name` (no hardcoded name), use modality-neutral meta/copy where it fits, and track the future rename + domain migration (redirects from old subdomain, meta/title/manifest, docs/links) as a separate checklist. Research, reference-site survey, prioritized recommendations (layout, spacing/type values in rem, screenshot treatment, real assets needed), flagged image-only wording, and the migration checklist live in `tasks/landing-page-layout-improvement.md`; no code edited in this task (see `tasks/` doc for details).
+
+## [2026-12-18 19:30] #6 — Landing page copy: low-code → no-code
+
+Type: event
+
+User stated "our AI is no-code, not low-code". Reworded all user-facing occurrences in `server/app/pages/home.tsx` (hero subcopy, "No-Code End to End" feature card, route meta descriptions in en/zh-HK/zh-CN; 「低代碼」→「無代碼」, 「低代码」→「无代码」) in commit `38410f2`. No other user-facing copy or code identifiers use the wording; the historical landing-page planning doc `tasks/landing-page-layout-improvement.md` still mentions low-code (lines 66, 142, 155, 156) and was left untouched as a past task record.
