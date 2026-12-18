@@ -11,7 +11,9 @@ import { Knex } from 'knex'
 // project_invite.status is 'pending' | 'accepted' | 'declined'.
 // prettier-ignore
 export async function up(knex: Knex): Promise<void> {
-  await knex.raw('alter table `project_member` add column `role` text null')
+  if (!(await knex.schema.hasColumn('project_member', 'role'))) {
+    await knex.raw('alter table `project_member` add column `role` text null')
+  }
 
   if (!(await knex.schema.hasTable('project_invite'))) {
     await knex.schema.createTable('project_invite', table => {
