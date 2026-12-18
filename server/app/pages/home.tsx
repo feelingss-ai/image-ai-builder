@@ -1174,8 +1174,8 @@ function Landing(attrs: {}, context: Context) {
                       zh_cn="手机上的应用预览，显示边界框标注及触控按钮"
                     />
                   }
-                  width="538"
-                  height="1028"
+                  width="539"
+                  height="1029"
                   loading="eager"
                   decoding="async"
                 />
