@@ -81,3 +81,27 @@ Synced `public/landing-preview-app.png` with design workstream's latest phone il
 Type: event
 
 On branch `annotate-ui` (worktree `/home/beenotung/workspace/local/annotate-ui`, preview on `:8103`), removed the four axis-zoom chevron buttons (vertical/horizontal zoom in/out) from the first `.bbox-button-row` in `server/app/pages/annotate-bounding-box.tsx` and deleted their now-unreferenced `zoomVerticalIn/Out` and `zoomHorizontalIn/Out` script functions (commit `5c8d26b`). The remaining toolbar keeps Zoom In, Zoom Out, Rotate Left, Rotate Right, Reset in row 1 and Add Bounding Box, Delete, Undo, Submit in row 2, with a shared 2.75rem button height, 0.5rem horizontal padding and 1.5rem icons. Pre-existing prettier drift in the same file was formatted so `prettier --check` passes. Verified `npm run build:server` and build:client, plus Playwright in an isolated context (shared browser localhost cookies collide across preview ports) at default window and a 390px iframe: 5/4 buttons per row, no chevron icons, 44px height / 24px icon font, no horizontal overflow, zero console errors, and working zoom/rotate/reset hold buttons, wheel zoom, mouse-drag pan, touch-drag pan and pinch zoom.
+
+## [2026-12-18 22:46] #15 — Remove zoom buttons from annotation toolbar
+
+Type: event
+
+Removed Zoom In and Zoom Out buttons from the first `.bbox-button-row` in `annotate-bounding-box.tsx` (commit `cacb371`) since mouse wheel and touch pinch/drag already zoom; row 1 now has Rotate Left, Rotate Right, Reset, row 2 unchanged (4 buttons). Deleted now-unreferenced `zoomInImage`/`zoomOutImage` and press-hold `startZoom`/`stopZoom` helpers; updated the stale comment in `client/drag-ui.ts`. Verified at 390px iframe: 3/4 buttons, no overflow, zero console errors, rotate/reset/wheel/drag/pinch still work.
+
+## [2026-12-18 22:47] #16 — Modifier + wheel axis zoom in drag-ui
+
+Type: event
+
+Updated the `wheel` listener in `client/drag-ui.ts` (commit `af238d0`): plain wheel zooms width+height uniformly, Shift+wheel changes width only (x-axis), Ctrl/Meta(Cmd)+wheel changes height only (y-axis); all keep the camera view center with existing per-axis min/max clamps (`1/naturalWidth..1`, `1/naturalHeight..1`), fall back to `deltaX` when browsers report Shift+wheel as horizontal scroll, and call `preventDefault()`. Note: macOS trackpad pinch is delivered as Ctrl+wheel, so pinch there zooms y-only; Alt+wheel could be added later if needed. Verified by synthetic wheel events (plain/shift/ctrl/meta/deltaX fallback/clamps) and touch pinch/drag still working.
+
+## [2026-12-18 22:48] #17 — Annotation header no overlap + title shortened
+
+Type: event
+
+Fixed iOS/narrow header overlap in `annotate-bounding-box.tsx` (commit `ec045ec`): header uses `#AnnotateBoundingBoxHeader` + `ProjectPageTitle ... short`, reserves padding for the back button, keeps title single-line with ellipsis, and hides the iOS back-button text under 480px. Later shortened the visible page/route/project title to "Mark Boxes" (zh-HK 標記框, zh-CN 标记框) while keeping route `/annotate-bounding-box` and identifiers; verified at 390px iframe with dog pose and long "Rock Paper Scissors Hand Gesture" project title: no overlap, ellipsis works, no horizontal overflow.
+
+## [2026-12-18 22:59] #18 — Mobile annotation layout, minimap controls, tiny-box context, status toast and save colour
+
+Type: event
+
+Split across commits `f76ba84` (title), `989f2ea` (mobile preview + minimap show/collapse), `b7cdf78` (minimap large/default size), `2cbb2a6` (status toast), `f94a6e3` (add/save primary color), `647d966` (tiny-box context padding) on `annotate-ui`: (1) made `#editorContainer` a full-height flex column with minimap panel + flex preview so the lower zoom view fills space; (2) added minimap header bar with direct left toggle Large (40%) ↔ Default (25%) and right toggle Hide/Show (collapsed = bar only), updating icon/title/aria state and calling `resizePreviewToCamera()` after layout changes; (3) moved canvas overlays (`#bounding-box-select`, `#canvas-mode-toggle`) over the preview and moved `#debugMessage` to a floating dark auto-dismiss toast (4s) inside the editor; (4) in `fitBoundingBox` edit mode, tiny boxes (<0.3 normalized) open with 1.5× margin / 0.4 min context so the preview is not massively upscaled/blurry, while unchanged save preserves original box bounds; existing 1-pixel zoom floor kept (native-pixel clamp would prevent drawing tiny boxes); (5) removed inline green `backgroundColor` on Add/Save, keeping Ionic `color="primary"` with save icon/title. Verified at 375px default context and 390px iframe: toolbar rows 52px fit bottom, no overflow, zero console errors; direct size/collapse controls change minimap/preview heights (159.8→255.6→25.8 panel; 479.3→383.4→613.2 preview); debug toast visible inside editor and auto-dismisses; tiny box edit view padded; wheel/shift/ctrl/meta, drag pan, touch pinch/drag and rotate/reset work; no-image state toggles editor visibility.
