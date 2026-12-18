@@ -1661,12 +1661,41 @@ function updateMinimapControls() {
   }
 }
 
+function saveMinimapPreference(panel) {
+  try {
+    localStorage.setItem(
+      'annotate:minimap-collapsed',
+      panel.classList.contains('collapsed') ? 'true' : 'false',
+    )
+    localStorage.setItem(
+      'annotate:minimap-size',
+      panel.classList.contains('size-large') ? 'large' : 'small',
+    )
+  } catch (error) {}
+}
+
+function restoreMinimapPreference() {
+  let panel = document.getElementById('minimap-panel')
+  if (!panel) return
+  let collapsed = false
+  let large = false
+  try {
+    collapsed = localStorage.getItem('annotate:minimap-collapsed') === 'true'
+    large = localStorage.getItem('annotate:minimap-size') === 'large'
+  } catch (error) {}
+  panel.classList.toggle('collapsed', collapsed)
+  panel.classList.toggle('size-large', large)
+  updateMinimapControls()
+  resizeEditorCanvases()
+}
+
 // Left control: toggle the overview minimap between small and large.
 function toggleMinimapSize() {
   let panel = document.getElementById('minimap-panel')
   if (!panel) return
   panel.classList.toggle('size-large')
   updateMinimapControls()
+  saveMinimapPreference(panel)
   resizeEditorCanvases()
 }
 
@@ -1676,6 +1705,7 @@ function toggleMinimap() {
   if (!panel) return
   panel.classList.toggle('collapsed')
   updateMinimapControls()
+  saveMinimapPreference(panel)
   resizeEditorCanvases()
 }
 
@@ -1741,6 +1771,7 @@ function isFromReview() {
 function initPage() {
   console.log('Page loaded, initializing with default label');
   initLabelConflicts();
+  restoreMinimapPreference();
   initStatusMessageAutoDismiss();
   // If navigated from review page, update submit button tooltip
   if (isFromReview()) {
