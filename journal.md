@@ -17,3 +17,11 @@ Type: event
 Type: event
 
 `/` and `/landing` (`server/app/pages/home.tsx`) showed only the generic tagline "Build Custom AI Models in Your Browser" and `<title>Home | Image AI Builder</title>`, with no visible product name. Added `config.site_name` ("Image AI Builder") as the landing brand line above the hero and used it as the page `<title>` (commit 14f193e), matching the brand text in `app-more.tsx`, `login.tsx`, and `register.tsx`. The same omission exists on the `landing-page` branch (its `home.tsx` differs only by the screenshot and CTA changes), not fixed there.
+
+## [2026-12-18 11:05] #4 — Landing page design research; product rename and domain change deferred
+
+Type: decision
+
+Status: current
+
+User confirmed the product will be renamed later and the domain changed at that time. Keep "Image AI Builder" and the existing `image-ai-builder.feelingss.ai` subdomain for now; build the redesigned landing with a neutral Feelings AI umbrella lockup in the header, keep the product name centralized in `config.site_name` (no hardcoded name), use modality-neutral meta/copy where it fits, and track the future rename + domain migration (redirects from old subdomain, meta/title/manifest, docs/links) as a separate checklist. Research, reference-site survey, prioritized recommendations (layout, spacing/type values in rem, screenshot treatment, real assets needed), flagged image-only wording, and the migration checklist live in `tasks/landing-page-layout-improvement.md`; no code edited in this task (see `tasks/` doc for details).

@@ -14,6 +14,7 @@
 - [Agent API / MCP](./agent-api-mcp.md)
 - [Auto collect + annotate workflow](./auto-collect-annotate-workflow.md)
 - [Cross-project transfer learning](./cross-project-transfer-learning.md) - agent proposal, not requested
+- [Landing page layout and brand improvements](./landing-page-layout-improvement.md) - design research + plan; umbrella brand now, product rename + domain migration deferred
 
 ## Low priority
 
