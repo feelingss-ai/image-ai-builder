@@ -77,6 +77,47 @@ let style = Style(/* css */ `
   font-size: 0.9rem;
 }
 
+#shareProjectModal {
+  --width: min(30rem, 92vw);
+  --height: auto;
+}
+
+#shareProjectModal .share-project-name {
+  font-weight: 600;
+  margin-bottom: 1rem;
+  word-break: break-word;
+}
+
+#shareProjectModal .share-project-section {
+  margin-bottom: 1rem;
+}
+
+#shareProjectModal .share-project-label {
+  font-size: 0.85rem;
+  color: var(--ion-color-medium, #92949c);
+  margin-bottom: 0.25rem;
+}
+
+#shareProjectModal .share-project-url {
+  background: var(--ion-color-light, #f4f5f8);
+  border-radius: 0.5rem;
+  padding: 0.5rem;
+  font-size: 0.9rem;
+  word-break: break-all;
+}
+
+#shareProjectModal .share-project-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+#shareProjectModal .share-copy-status {
+  font-size: 0.85rem;
+  color: var(--ion-color-medium, #92949c);
+}
+
 .project-visibility-badge {
   display: inline-flex;
   align-items: center;
@@ -194,12 +235,141 @@ function delete_project(event) {
   goto('/app/project')
 }
 
-// toggle public/private visibility of the project (owner only)
-function toggle_project_visibility(event) {
+// open the share modal for a project (owner/admin)
+function open_share_project_modal(event) {
   event.preventDefault()
   event.stopPropagation()
   let project_id = event.currentTarget.id
-  emit('/project/set-visibility', {project_id: project_id})
+  let modal = document.getElementById('shareProjectModal')
+  if (!modal) return
+  let title_el = document.getElementById('project-name-' + project_id)
+  let project_title = title_el ? (title_el.textContent || '').trim() : ''
+  let visibility_icon = document.getElementById(
+    'project-visibility-icon-' + project_id,
+  )
+  let icon_name = visibility_icon
+    ? visibility_icon.getAttribute('name') || ''
+    : ''
+  let is_public = icon_name.indexOf('globe') >= 0
+  modal.dataset.project_id = project_id
+  modal.dataset.project_title = project_title
+  document.getElementById('share-project-name').textContent = project_title
+  document.getElementById('share-project-url').textContent =
+    window.location.origin + '/dataset?project=' + project_id
+  set_share_modal_visibility(is_public)
+  let share_button = document.getElementById('share-native-button')
+  if (share_button) {
+    let can_share = typeof navigator.share === 'function'
+    share_button.hidden = !can_share
+    share_button.style.display = can_share ? '' : 'none'
+  }
+  let status = document.getElementById('share-copy-status')
+  if (status) status.textContent = ''
+  if (!modal.isOpen) modal.present()
+}
+
+function set_share_modal_visibility(is_public) {
+  let modal = document.getElementById('shareProjectModal')
+  if (!modal) return
+  modal.dataset.is_public = is_public ? 'true' : 'false'
+  let label = is_public ? modal.dataset.label_public : modal.dataset.label_private
+  let button = document.getElementById('share-visibility-button')
+  if (button) {
+    button.setAttribute('color', is_public ? 'success' : 'medium')
+    button.setAttribute('aria-pressed', is_public ? 'true' : 'false')
+    button.setAttribute('aria-label', label || '')
+    button.setAttribute('title', label || '')
+  }
+  let icon = document.getElementById('share-visibility-icon')
+  if (icon) {
+    icon.setAttribute(
+      'name',
+      is_public ? 'globe-outline' : 'lock-closed-outline',
+    )
+  }
+  let label_el = document.getElementById('share-visibility-label')
+  if (label_el) label_el.textContent = label || ''
+}
+
+function toggle_share_visibility() {
+  let modal = document.getElementById('shareProjectModal')
+  if (!modal) return
+  let project_id = +modal.dataset.project_id
+  let is_public = modal.dataset.is_public === 'true'
+  set_share_modal_visibility(!is_public)
+  emit('/project/set-visibility', { project_id: project_id })
+}
+
+function close_share_project_modal() {
+  let modal = document.getElementById('shareProjectModal')
+  if (modal) modal.dismiss()
+}
+
+function show_share_copy_status(copied) {
+  let modal = document.getElementById('shareProjectModal')
+  let status = document.getElementById('share-copy-status')
+  if (!modal || !status) return
+  status.textContent = copied
+    ? modal.dataset.text_copied
+    : modal.dataset.text_copy_failed
+  clearTimeout(window.share_copy_status_timer)
+  window.share_copy_status_timer = setTimeout(function () {
+    status.textContent = ''
+  }, 2000)
+}
+
+function copy_share_project_url_fallback(url) {
+  try {
+    let input = document.createElement('textarea')
+    input.value = url
+    input.setAttribute('readonly', '')
+    input.style.position = 'fixed'
+    input.style.opacity = '0'
+    document.body.appendChild(input)
+    input.select()
+    let ok = document.execCommand('copy')
+    input.remove()
+    return ok
+  } catch (error) {
+    return false
+  }
+}
+
+function copy_share_project_url() {
+  let url_el = document.getElementById('share-project-url')
+  let url = url_el ? url_el.textContent : ''
+  if (!url) return
+  if (
+    navigator.clipboard &&
+    typeof navigator.clipboard.writeText === 'function'
+  ) {
+    navigator.clipboard.writeText(url).then(
+      () => show_share_copy_status(true),
+      () => show_share_copy_status(copy_share_project_url_fallback(url)),
+    )
+  } else {
+    show_share_copy_status(copy_share_project_url_fallback(url))
+  }
+}
+
+function share_project_url() {
+  let modal = document.getElementById('shareProjectModal')
+  let url_el = document.getElementById('share-project-url')
+  let url = url_el ? url_el.textContent : ''
+  if (!modal || !url) return
+  let title = modal.dataset.project_title || document.title
+  if (typeof navigator.share !== 'function') {
+    copy_share_project_url()
+    return
+  }
+  try {
+    navigator.share({ title: title, url: url }).catch(error => {
+      if (error && error.name === 'AbortError') return
+      copy_share_project_url()
+    })
+  } catch (error) {
+    copy_share_project_url()
+  }
 }
 
 function manage_member(event) {
@@ -262,6 +432,88 @@ function change_member_role(event) {
 }
 `)
 
+function ShareProjectModal(attrs: {}, context: DynamicContext) {
+  return (
+    <ion-modal
+      id="shareProjectModal"
+      backdropDismiss={true}
+      data-label_public={Locale(
+        {
+          en: 'Public - click to make private',
+          zh_hk: '公開 - 點擊設為私人',
+          zh_cn: '公开 - 点击设为私人',
+        },
+        context,
+      )}
+      data-label_private={Locale(
+        {
+          en: 'Private - click to make public',
+          zh_hk: '私人 - 點擊設為公開',
+          zh_cn: '私人 - 点击设为公开',
+        },
+        context,
+      )}
+      data-text_copied={Locale(
+        { en: 'Copied', zh_hk: '已複製', zh_cn: '已复制' },
+        context,
+      )}
+      data-text_copy_failed={Locale(
+        { en: 'Copy failed', zh_hk: '複製失敗', zh_cn: '复制失败' },
+        context,
+      )}
+    >
+      <div class="ion-padding">
+        <h2>
+          <Locale en="Share Project" zh_hk="分享項目" zh_cn="分享项目" />
+        </h2>
+        <p id="share-project-name" class="share-project-name"></p>
+        <div class="share-project-section">
+          <div class="share-project-label">
+            <Locale en="Visibility" zh_hk="可見性" zh_cn="可见性" />
+          </div>
+          <ion-button
+            id="share-visibility-button"
+            onclick="toggle_share_visibility()"
+          >
+            <ion-icon
+              id="share-visibility-icon"
+              name="lock-closed-outline"
+              slot="start"
+            ></ion-icon>
+            <span id="share-visibility-label">
+              <Locale en="Private" zh_hk="私人" zh_cn="私人" />
+            </span>
+          </ion-button>
+        </div>
+        <div class="share-project-section">
+          <div class="share-project-label">
+            <Locale en="Share URL" zh_hk="分享連結" zh_cn="分享链接" />
+          </div>
+          <div id="share-project-url" class="share-project-url"></div>
+        </div>
+        <div class="share-project-actions">
+          <ion-button fill="outline" onclick="copy_share_project_url()">
+            <ion-icon name="copy-outline" slot="start"></ion-icon>
+            <Locale en="Copy Link" zh_hk="複製連結" zh_cn="复制链接" />
+          </ion-button>
+          <ion-button id="share-native-button" onclick="share_project_url()">
+            <ion-icon name="share-social-outline" slot="start"></ion-icon>
+            <Locale en="Share" zh_hk="分享" zh_cn="分享" />
+          </ion-button>
+          <ion-button fill="clear" onclick="close_share_project_modal()">
+            <Locale en="Close" zh_hk="關閉" zh_cn="关闭" />
+          </ion-button>
+          <span
+            id="share-copy-status"
+            class="share-copy-status"
+            aria-live="polite"
+          ></span>
+        </div>
+      </div>
+    </ion-modal>
+  )
+}
+
 let page = (
   <>
     {style}
@@ -275,6 +527,7 @@ let page = (
     <ion-content id="Project" class="ion-padding">
       <Main />
     </ion-content>
+    <ShareProjectModal />
     {script}
     <ion-footer>
       {appIonTabBar}
@@ -371,11 +624,12 @@ function ProjectItem(attrs: { id: number; user_id: number }) {
             <ion-icon name="person-outline"></ion-icon>
           </ion-button>
 
-          {/* toggle public/private visibility */}
+          {/* share project (visibility, URL, native share) */}
           <ion-button
             id={attrs.id}
-            fill="clear"
-            onclick="toggle_project_visibility(event)"
+            onclick="open_share_project_modal(event)"
+            aria-label="Share project"
+            title="Share project"
           >
             <ion-icon name="share-social-outline"></ion-icon>
           </ion-button>
