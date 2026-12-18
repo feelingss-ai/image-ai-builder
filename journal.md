@@ -153,3 +153,9 @@ In commit `4bb62ae`, removed Rotate Left/Right buttons and the now-empty first t
 Type: event
 
 In commit `d3e0cb3`, fixed edit-mode framing when selecting a box from `#bounding_box_select`: `enterEditMode` now switches to Fit Box mode first (`switchCanvasMode('fitBoundingBox')` with manual fallback), then computes `getEditBoxCamera(boundingBox)`, applies padded context for tiny boxes, and calls `resizePreviewToCamera()`. Root cause: when the page was in Fit Image mode, edit entry skipped Fit Box canvas sizing (`object-fit:fill` at natural image pixels, no context padding) and showed a distorted/wrong zoom compared with auto-edit from review or minimap edit. Verified actual dropdown UI clicks in Fit Image mode: box 4 → camera `{x:.656,y:.336,w:.2615,h:.4}`, preview 375×382; box 6 → `{x:.66,y:.397,w:.2345,h:.4}`, preview 353×401; box 2 → `{x:.2,y:.742,w:.4,h:.2133}`, preview 375×133; large synthetic boxes 0.5×0.5 and tall 0.05×0.6 kept exact camera (no padding), mode active button Fit Box, object-fit contain.
+
+## [2026-12-18 23:33] #27 — Shorten image annotation page title to Mark Images
+
+Type: event
+
+Changed `server/app/pages/annotate-image.tsx` `pageTitle` from Annotate Image to `Mark Images` (zh-HK `標記圖片`, zh-CN `标记图片`), keeping route `/annotate-image` and IDs unchanged. Added `#AnnotateImageHeader` CSS matching the bounding-box page: title `min-width:0`, iOS `padding-inline` space for back button + ellipsis, and hidden iOS back text under 480px. Verified 390px iframe at `/annotate-image?project=2`: header `Mark Images - dog pose`, document title same, back button right 40.9 vs title content left 48 (no overlap), no ellipsis needed; with long project title header `Mark Images - Rock Paper Scissors Hand Gesture` ellipsized (403 vs 290) with no overlap/overflow; console 0 errors.
