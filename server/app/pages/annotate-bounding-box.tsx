@@ -104,6 +104,9 @@ ion-select-option.conflicting-label {
   background: #f8f9fb;
   border-bottom: 1px solid #d7dce2;
 }
+#minimap-panel.size-large {
+  flex-basis: 40%;
+}
 #minimap-panel.collapsed {
   flex: 0 0 auto;
 }
@@ -111,7 +114,7 @@ ion-select-option.conflicting-label {
   flex: 0 0 auto;
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: space-between;
   gap: 0.25rem;
   padding: 0.125rem 0.25rem;
 }
@@ -1528,6 +1531,20 @@ function resizeEditorCanvases() {
 function updateMinimapControls() {
   let panel = document.getElementById('minimap-panel')
   if (!panel) return
+  let sizeBtn = document.getElementById('minimap-size-btn')
+  if (sizeBtn) {
+    let large = panel.classList.contains('size-large')
+    let state = large ? 'large' : 'default'
+    let label = sizeBtn.getAttribute('data-label-' + state) || ''
+    let title = sizeBtn.getAttribute('data-title-' + state) || label
+    sizeBtn.setAttribute('aria-pressed', String(large))
+    sizeBtn.setAttribute('aria-label', title)
+    sizeBtn.setAttribute('title', title)
+    let span = sizeBtn.querySelector('span')
+    if (span) span.textContent = label
+    let icon = sizeBtn.querySelector('ion-icon')
+    if (icon) icon.setAttribute('name', large ? 'contract' : 'expand')
+  }
   let toggleBtn = document.getElementById('minimap-toggle-btn')
   if (toggleBtn) {
     let collapsed = panel.classList.contains('collapsed')
@@ -1542,6 +1559,15 @@ function updateMinimapControls() {
     let icon = toggleBtn.querySelector('ion-icon')
     if (icon) icon.setAttribute('name', collapsed ? 'chevron-down' : 'chevron-up')
   }
+}
+
+// Left control: toggle the overview minimap between default and large.
+function toggleMinimapSize() {
+  let panel = document.getElementById('minimap-panel')
+  if (!panel) return
+  panel.classList.toggle('size-large')
+  updateMinimapControls()
+  resizeEditorCanvases()
 }
 
 // Right control: show/hide the overview minimap body.
@@ -1562,6 +1588,7 @@ window.cancelEdit = cancelEdit
 window.updateCancelEditButtonVisibility = updateCancelEditButtonVisibility
 window.switchCanvasMode = switchCanvasMode
 window.toggleMinimap = toggleMinimap
+window.toggleMinimapSize = toggleMinimapSize
 
 // Helper function to get project_id from URL params
 function getProjectId() {
@@ -1957,6 +1984,66 @@ function Main(
           <div id="editorContainer">
             <div id="minimap-panel">
               <div id="minimap-bar">
+                <button
+                  id="minimap-size-btn"
+                  type="button"
+                  class="minimap-bar-btn"
+                  onclick="toggleMinimapSize()"
+                  aria-pressed="false"
+                  aria-label={Locale(
+                    {
+                      en: 'Switch Minimap to Large',
+                      zh_hk: '將縮略圖切換為大',
+                      zh_cn: '将缩略图切换为大',
+                    },
+                    context,
+                  )}
+                  title={Locale(
+                    {
+                      en: 'Switch Minimap to Large',
+                      zh_hk: '將縮略圖切換為大',
+                      zh_cn: '将缩略图切换为大',
+                    },
+                    context,
+                  )}
+                  data-label-default={Locale(
+                    {
+                      en: 'Large',
+                      zh_hk: '大',
+                      zh_cn: '大',
+                    },
+                    context,
+                  )}
+                  data-label-large={Locale(
+                    {
+                      en: 'Default',
+                      zh_hk: '預設',
+                      zh_cn: '默认',
+                    },
+                    context,
+                  )}
+                  data-title-default={Locale(
+                    {
+                      en: 'Switch Minimap to Large',
+                      zh_hk: '將縮略圖切換為大',
+                      zh_cn: '将缩略图切换为大',
+                    },
+                    context,
+                  )}
+                  data-title-large={Locale(
+                    {
+                      en: 'Switch Minimap to Default',
+                      zh_hk: '將縮略圖切換為預設',
+                      zh_cn: '将缩略图切换为默认',
+                    },
+                    context,
+                  )}
+                >
+                  <ion-icon name="expand"></ion-icon>
+                  <span>
+                    <Locale en="Large" zh_hk="大" zh_cn="大" />
+                  </span>
+                </button>
                 <button
                   id="minimap-toggle-btn"
                   type="button"
