@@ -105,3 +105,15 @@ Fixed iOS/narrow header overlap in `annotate-bounding-box.tsx` (commit `ec045ec`
 Type: event
 
 Split across commits `f76ba84` (title), `989f2ea` (mobile preview + minimap show/collapse), `b7cdf78` (minimap large/default size), `2cbb2a6` (status toast), `f94a6e3` (add/save primary color), `647d966` (tiny-box context padding) on `annotate-ui`: (1) made `#editorContainer` a full-height flex column with minimap panel + flex preview so the lower zoom view fills space; (2) added minimap header bar with direct left toggle Large (40%) ↔ Default (25%) and right toggle Hide/Show (collapsed = bar only), updating icon/title/aria state and calling `resizePreviewToCamera()` after layout changes; (3) moved canvas overlays (`#bounding-box-select`, `#canvas-mode-toggle`) over the preview and moved `#debugMessage` to a floating dark auto-dismiss toast (4s) inside the editor; (4) in `fitBoundingBox` edit mode, tiny boxes (<0.3 normalized) open with 1.5× margin / 0.4 min context so the preview is not massively upscaled/blurry, while unchanged save preserves original box bounds; existing 1-pixel zoom floor kept (native-pixel clamp would prevent drawing tiny boxes); (5) removed inline green `backgroundColor` on Add/Save, keeping Ionic `color="primary"` with save icon/title. Verified at 375px default context and 390px iframe: toolbar rows 52px fit bottom, no overflow, zero console errors; direct size/collapse controls change minimap/preview heights (159.8→255.6→25.8 panel; 479.3→383.4→613.2 preview); debug toast visible inside editor and auto-dismisses; tiny box edit view padded; wheel/shift/ctrl/meta, drag pan, touch pinch/drag and rotate/reset work; no-image state toggles editor visibility.
+
+## [2026-12-18 23:07] #19 — Rename annotation status message to user-facing toast
+
+Type: event
+
+Renamed the annotation page's `#debugMessage` container and hooks to `#statusMessage` (`role="status"`, `aria-live="polite"`) in commit `8d161f0`: CSS selectors, `initStatusMessageAutoDismiss`/MutationObserver logic, server `update-text` targets and clear handlers all updated; removed unused legacy `debugStartMessage`/`debugMoveMessage`/`debugEndMessage` children and wiring from this page while leaving generic drag-ui debug option names untouched. Styled the toast as a friendly notification chip with a green ✓ prefix, subtle green border and dark background, auto-dismissing after 4s. Verified 390px iframe (no overflow, toolbar fits, no `#debugMessage`, toast inside editor above toolbar) and build/prettier.
+
+## [2026-12-18 23:08] #20 — Hide minimap size toggle when collapsed
+
+Type: event
+
+In commit `251684c`, when `#minimap-panel` has `.collapsed`, `#minimap-size-btn` is hidden (CSS + `updateMinimapControls` `hidden` sync) and the minimap bar centers the remaining Show button; expanding restores both controls. Verified in 390px iframe: collapsed bar centered with only Show button, expanded bar shows Large/Default left and Hide right, no overflow, size state preserved across collapse/expand.
