@@ -328,16 +328,16 @@ let style = Style(/* css */ `
 
 #landing .landing-preview-frame {
   width: 100%;
-  max-width: 21rem;
+  max-width: 15rem;
 }
 
 #landing .landing-preview-image {
   display: block;
   width: 100%;
   height: auto;
-  border-radius: 1rem;
-  -webkit-mask-image: linear-gradient(to bottom, #000 80%, transparent 100%);
-  mask-image: linear-gradient(to bottom, #000 80%, transparent 100%);
+  border-radius: 2rem;
+  -webkit-mask-image: linear-gradient(to bottom, #000 95%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 95%, transparent 100%);
 }
 
 /* Features */
@@ -790,10 +790,10 @@ let style = Style(/* css */ `
   }
 
   #landing .landing-preview-image {
-    width: 30rem;
+    width: 16rem;
     max-width: 100%;
     height: auto;
-    border-radius: 1.25rem;
+    border-radius: 2.25rem;
   }
 
   #landing .landing-features {
@@ -1173,13 +1173,13 @@ function Landing(attrs: {}, context: Context) {
                   src="/landing-preview-app.png"
                   alt={
                     <Locale
-                      en="App preview showing bounding-box annotation"
-                      zh_hk="顯示邊界框標註的應用預覽"
-                      zh_cn="显示边界框标注的应用预览"
+                      en="App preview on a phone showing bounding-box annotation and touch controls"
+                      zh_hk="手機上的應用預覽，顯示邊界框標註及觸控按鈕"
+                      zh_cn="手机上的应用预览，显示边界框标注及触控按钮"
                     />
                   }
-                  width="504"
-                  height="380"
+                  width="538"
+                  height="1028"
                   loading="eager"
                   decoding="async"
                 />
