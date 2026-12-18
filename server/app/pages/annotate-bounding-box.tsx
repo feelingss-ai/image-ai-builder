@@ -579,6 +579,21 @@ async function addBoundingBox() {
     if (window._editMode && window._editingBoundingBox) {
       // Update existing bounding box
       data.box_id = window._editingBoundingBox.id
+      // If the view was only opened (including context padding for tiny
+      // boxes) and not panned/zoomed, keep the original box bounds.
+      let initial = window._editInitialCamera
+      if (
+        initial &&
+        Math.abs(currentCamera.x - initial.x) < 1e-6 &&
+        Math.abs(currentCamera.y - initial.y) < 1e-6 &&
+        Math.abs(currentCamera.width - initial.width) < 1e-6 &&
+        Math.abs(currentCamera.height - initial.height) < 1e-6
+      ) {
+        data.x = window._editingBoundingBox.x
+        data.y = window._editingBoundingBox.y
+        data.width = window._editingBoundingBox.width
+        data.height = window._editingBoundingBox.height
+      }
       console.log('addBoundingBox: Updating existing box with ID:', data.box_id)
       emit('/annotate-bounding-box/updateBoundingBox', data)
       
@@ -1277,6 +1292,33 @@ function undoBoundingBoxSubmission() {
   })
 }
 
+// Camera used when entering edit mode. In fitBoundingBox mode the camera is
+// the box itself; for a tiny box, show some surrounding context so the
+// preview is not a massively upscaled blurry crop. Large boxes stay exact.
+function getEditBoxCamera(boundingBox) {
+  let camera = {
+    x: boundingBox.x,
+    y: boundingBox.y,
+    width: boundingBox.width,
+    height: boundingBox.height,
+    rotate: boundingBox.rotate,
+    rotate_angle: boundingBox.rotate_angle || boundingBox.rotate * 2 * Math.PI,
+  }
+  if (window._canvasMode !== 'fitBoundingBox') return camera
+  let maxSize = Math.max(camera.width, camera.height)
+  let minTinySize = 0.3
+  if (maxSize < minTinySize) {
+    let minContextSize = 0.4
+    let marginFactor = 1.5
+    let scale = Math.max(marginFactor, minContextSize / maxSize)
+    camera.width = Math.min(1, camera.width * scale)
+    camera.height = Math.min(1, camera.height * scale)
+    camera.x = Math.min(1 - camera.width / 2, Math.max(camera.width / 2, camera.x))
+    camera.y = Math.min(1 - camera.height / 2, Math.max(camera.height / 2, camera.y))
+  }
+  return camera
+}
+
 // Function to enter edit mode for a bounding box
 function enterEditMode(boundingBox) {
   console.log('Entering edit mode for bounding box:', boundingBox)
@@ -1286,17 +1328,30 @@ function enterEditMode(boundingBox) {
   
   // Set camera to the bounding box position for editing
   if (window.camera) {
-    window.camera.x = boundingBox.x
-    window.camera.y = boundingBox.y
-    window.camera.width = boundingBox.width
-    window.camera.height = boundingBox.height
-    window.camera.rotate = boundingBox.rotate
-    window.camera.rotate_angle = boundingBox.rotate_angle || (boundingBox.rotate * 2 * Math.PI)
+    let view = getEditBoxCamera(boundingBox)
+    window.camera.x = view.x
+    window.camera.y = view.y
+    window.camera.width = view.width
+    window.camera.height = view.height
+    window.camera.rotate = view.rotate
+    window.camera.rotate_angle = view.rotate_angle
+    window._editInitialCamera = {
+      x: window.camera.x,
+      y: window.camera.y,
+      width: window.camera.width,
+      height: window.camera.height,
+      rotate: window.camera.rotate,
+    }
   }
 
-  // In fitBoundingBox mode, resize canvas to the selected box
-  if (window._canvasMode === 'fitBoundingBox' && typeof window.resizeCanvas === 'function') {
-    window.resizeCanvas()
+  // In fitBoundingBox mode, resize canvas to the selected box view
+  // (lockToBox:false keeps the optional context padding around tiny boxes)
+  if (window._canvasMode === 'fitBoundingBox') {
+    if (typeof window.resizePreviewToCamera === 'function') {
+      window.resizePreviewToCamera()
+    } else if (typeof window.resizeCanvas === 'function') {
+      window.resizeCanvas({ lockToBox: false })
+    }
   }
   
   // Update the bounding box select dropdown to match the selected box
@@ -1318,6 +1373,7 @@ function exitEditMode() {
   console.log('Exiting edit mode')
   window._editMode = false
   window._editingBoundingBox = null
+  window._editInitialCamera = null
   window.selectedBoundingBoxId = undefined
   
   // Clear the bounding box select value when exiting edit mode
