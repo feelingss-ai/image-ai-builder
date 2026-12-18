@@ -301,6 +301,34 @@ ion-popover.select-popover ion-radio-group ion-item ion-label {
   font-size: 18px;
 }
 
+#reset-zoom-btn {
+  position: absolute;
+  right: 0.75rem;
+  bottom: 0.75rem;
+  z-index: 20;
+  width: 2.75rem;
+  height: 2.75rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 50%;
+  background: var(--ion-color-warning, #ffc409);
+  color: var(--ion-color-warning-contrast, #000);
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  transition: transform 0.15s ease;
+}
+#reset-zoom-btn:hover {
+  transform: scale(1.05);
+}
+#reset-zoom-btn:active {
+  transform: scale(0.95);
+}
+#reset-zoom-btn ion-icon {
+  font-size: 1.5rem;
+}
+
 #canvas-mode-toggle {
   position: absolute;
   top: 8px;
@@ -1506,86 +1534,10 @@ function resetZoom() {
   console.log('resetZoom: Image zoom and position reset to original state')
 }
 
-function rotateLeft() {
-  console.log('rotateLeft called')
-  if (!window.camera) {
-    console.error('Camera not initialized')
-    return
-  }
-  let camera = window.camera
-  camera.rotate = (camera.rotate - 0.05) % 1
-  camera.rotate_angle = camera.rotate * 2 * Math.PI
-  if (typeof window.render === 'function') {
-    window.render()
-    console.log('rotateLeft: Render function called')
-  }
-}
-
-function rotateRight() {
-  console.log('rotateRight called')
-  if (!window.camera) {
-    console.error('Camera not initialized')
-    return
-  }
-  let camera = window.camera
-  camera.rotate = (camera.rotate + 0.05) % 1
-  camera.rotate_angle = camera.rotate * 2 * Math.PI
-  if (typeof window.render === 'function') {
-    window.render()
-    console.log('rotateRight: Render function called')
-  }
-}
-
-// --- Continuous rotation (press & hold) ---
 // Check if variables are already declared to prevent re-declaration errors
-if (typeof window._isRotating === 'undefined') {
-  window._isRotating = false
-  window._rotateDir = 0 // -1 (left) or +1 (right)
-  window._lastRotateTs = 0
-  window._rotationSpeedTurnsPerSecond = 0.25 // 0.25 turn = 90° per second
+if (typeof window._editMode === 'undefined') {
   window._editMode = false // Track if we're in edit mode
   window._editingBoundingBox = null // Store the bounding box being edited
-}
-
-function _rotationLoop(ts) {
-  if (!window._isRotating) return
-  if (!window._lastRotateTs) window._lastRotateTs = ts
-  const dt = (ts - window._lastRotateTs) / 1000
-  window._lastRotateTs = ts
-  if (window.camera) {
-    const cam = window.camera
-    cam.rotate = (cam.rotate + _rotateDir * _rotationSpeedTurnsPerSecond * dt + 1) % 1
-    cam.rotate_angle = cam.rotate * 2 * Math.PI
-    if (typeof window.render === 'function') window.render()
-  }
-  requestAnimationFrame(_rotationLoop)
-}
-
-function startRotation(dir) {
-  if (!window._isRotating) {
-    window._isRotating = true
-    window._rotateDir = dir
-    window._lastRotateTs = 0
-    requestAnimationFrame(_rotationLoop)
-  } else {
-    window._rotateDir = dir // allow switching direction while holding different button
-  }
-}
-
-function stopRotation() {
-  window._isRotating = false
-  window._rotateDir = 0
-  window._lastRotateTs = 0
-}
-
-// Safety: stop rotation if pointer released outside button or window loses focus
-// Only add event listeners once
-if (!window._rotationListenersAdded) {
-  window.addEventListener('pointerup', stopRotation)
-  window.addEventListener('pointercancel', stopRotation)
-  window.addEventListener('blur', stopRotation)
-  window.addEventListener('visibilitychange', () => { if (document.hidden) stopRotation() })
-  window._rotationListenersAdded = true
 }
 
 // Function to switch between fit-image and fit-bounding-box canvas modes
@@ -2313,6 +2265,21 @@ function Main(
               >
                 <ion-icon name="close"></ion-icon>
               </button>
+              <button
+                id="reset-zoom-btn"
+                type="button"
+                onclick="resetZoom()"
+                title={Locale(
+                  { en: 'Reset', zh_hk: '重設', zh_cn: '重置' },
+                  context,
+                )}
+                aria-label={Locale(
+                  { en: 'Reset', zh_hk: '重設', zh_cn: '重置' },
+                  context,
+                )}
+              >
+                <ion-icon name="refresh"></ion-icon>
+              </button>
             </div>
             <div id="statusMessage" role="status" aria-live="polite"></div>
           </div>
@@ -2366,50 +2333,6 @@ function Main(
           </div>
         </div>
         <div style="display: flex; flex-direction: column; gap: 0.5rem;">
-          <div class="bbox-button-row">
-            <ion-button
-              color="medium"
-              style="flex: 1;"
-              onmousedown="startRotation(-1)"
-              onmouseup="stopRotation()"
-              onmouseleave="stopRotation()"
-              ontouchstart="startRotation(-1)"
-              ontouchend="stopRotation()"
-              ontouchcancel="stopRotation()"
-              title={
-                <Locale en="Rotate Left" zh_hk="向左旋轉" zh_cn="向左旋转" />
-              }
-            >
-              <ion-icon
-                name="refresh-circle"
-                style="transform: scaleX(-1);"
-                slot="icon-only"
-              ></ion-icon>
-            </ion-button>
-            <ion-button
-              color="medium"
-              style="flex: 1;"
-              onmousedown="startRotation(1)"
-              onmouseup="stopRotation()"
-              onmouseleave="stopRotation()"
-              ontouchstart="startRotation(1)"
-              ontouchend="stopRotation()"
-              ontouchcancel="stopRotation()"
-              title={
-                <Locale en="Rotate Right" zh_hk="向右旋轉" zh_cn="向右旋转" />
-              }
-            >
-              <ion-icon name="refresh-circle" slot="icon-only"></ion-icon>
-            </ion-button>
-            <ion-button
-              color="warning"
-              style="flex: 1;"
-              onclick="resetZoom()"
-              title={<Locale en="Reset" zh_hk="重設" zh_cn="重置" />}
-            >
-              <ion-icon name="refresh" slot="icon-only"></ion-icon>
-            </ion-button>
-          </div>
           <div class="bbox-button-row">
             <ion-button
               color="primary"

@@ -578,8 +578,8 @@ function setupDragUI(options: {
     // camera center fixed while changing its dimensions so the image does not
     // drift toward a corner during zoom. Plain wheel zooms both axes; Shift
     // restricts zoom to width (x-only), Ctrl/Meta (Cmd) restricts zoom to
-    // height (y-only), and Alt (Option) rotates the view in 1/40-turn steps
-    // matching the rotate buttons. Some browsers report Shift+wheel as
+    // height (y-only), and Alt (Option) rotates the view in 1/40-turn steps.
+    // Some browsers report Shift+wheel as
     // horizontal scroll (deltaX), so fall back to deltaX when deltaY is zero.
     cameraCanvas.addEventListener(
       'wheel',
