@@ -110,6 +110,12 @@ ion-select-option.conflicting-label {
 #minimap-panel.collapsed {
   flex: 0 0 auto;
 }
+#minimap-panel.collapsed #minimap-bar {
+  justify-content: center;
+}
+#minimap-panel.collapsed #minimap-size-btn {
+  display: none;
+}
 #minimap-bar {
   flex: 0 0 auto;
   display: flex;
@@ -1611,6 +1617,7 @@ function updateMinimapControls() {
     let state = large ? 'large' : 'default'
     let label = sizeBtn.getAttribute('data-label-' + state) || ''
     let title = sizeBtn.getAttribute('data-title-' + state) || label
+    sizeBtn.hidden = panel.classList.contains('collapsed')
     sizeBtn.setAttribute('aria-pressed', String(large))
     sizeBtn.setAttribute('aria-label', title)
     sizeBtn.setAttribute('title', title)
