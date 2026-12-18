@@ -1,7 +1,7 @@
 import { o } from '../jsx/jsx.js'
 import { prerender } from '../jsx/html.js'
 import { ResolvedPageRoute, Routes } from '../routes.js'
-import { title, LayoutType } from '../../config.js'
+import { config, LayoutType } from '../../config.js'
 import Style from '../components/style.js'
 import { Locale, LocaleVariants } from '../components/locale.js'
 import { Context } from '../context.js'
@@ -25,6 +25,14 @@ let style = Style(/* css */ `
   flex-direction: column;
   align-items: center;
   padding: 40px 20px;
+}
+
+#landing .landing-brand {
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  margin-bottom: 1.5rem;
+  color: #fff;
 }
 
 #landing .landing-hero {
@@ -174,6 +182,7 @@ function Landing(attrs: {}, context: Context) {
       {style}
       <ion-content id="landing" fullscreen>
         <div class="landing-inner">
+          <div class="landing-brand">{config.site_name}</div>
           <div class="landing-hero">
             <h1>
               <Locale
@@ -282,19 +291,19 @@ function Landing(attrs: {}, context: Context) {
 
 let route: LocaleVariants<ResolvedPageRoute> = {
   en: {
-    title: title('Home'),
+    title: config.site_name,
     description:
       'Build custom AI models in your browser — touch-friendly annotation, training, and deployment in one low-code platform',
     node: prerender(<Landing />, { language: 'en' }),
   },
   zh_hk: {
-    title: title('主頁'),
+    title: config.site_name,
     description:
       '在瀏覽器中建構自訂 AI 模型 — 觸控標註、訓練和部署，一個低代碼平台完成',
     node: prerender(<Landing />, { language: 'zh_hk' }),
   },
   zh_cn: {
-    title: title('主页'),
+    title: config.site_name,
     description:
       '在浏览器中构建自定义 AI 模型 — 触控标注、训练和部署，一个低代码平台完成',
     node: prerender(<Landing />, { language: 'zh_cn' }),
