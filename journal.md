@@ -25,3 +25,53 @@ Type: decision
 Status: current
 
 User confirmed the product will be renamed later and the domain changed at that time. Keep "Image AI Builder" and the existing `image-ai-builder.feelingss.ai` subdomain for now; build the redesigned landing with a neutral Feelings AI umbrella lockup in the header, keep the product name centralized in `config.site_name` (no hardcoded name), use modality-neutral meta/copy where it fits, and track the future rename + domain migration (redirects from old subdomain, meta/title/manifest, docs/links) as a separate checklist. Research, reference-site survey, prioritized recommendations (layout, spacing/type values in rem, screenshot treatment, real assets needed), flagged image-only wording, and the migration checklist live in `tasks/landing-page-layout-improvement.md`; no code edited in this task (see `tasks/` doc for details).
+
+## [2026-12-18 19:30] #6 — Landing page copy: low-code → no-code
+
+Type: event
+
+User stated "our AI is no-code, not low-code". Reworded all user-facing occurrences in `server/app/pages/home.tsx` (hero subcopy, "No-Code End to End" feature card, route meta descriptions in en/zh-HK/zh-CN; 「低代碼」→「無代碼」, 「低代码」→「无代码」) in commit `38410f2`. No other user-facing copy or code identifiers use the wording; the historical landing-page planning doc `tasks/landing-page-layout-improvement.md` still mentions low-code (lines 66, 142, 155, 156) and was left untouched as a past task record.
+
+## [2026-12-18 19:34] #7 — Landing page implementation: mobile-first responsive CSS in home.tsx
+
+Type: event
+
+Implemented the approved OpenPencil landing design in `server/app/pages/home.tsx` (commit `e02ffe3`): mobile-first base CSS for ~390px phones plus `@media (min-width: 48rem)` (2-column grid) and `@media (min-width: 64rem)` (4-column grid, 1440px-scale header/hero/CTA) on the single `/` & `/landing` route — no UA detection or separate routes. Real Feelings AI lockup asset copied from the design session to `public/feelingss-logo.webp` (207x177 transparent WebP); header shows logo | `config.site_name` plus Login and gold Get Started (desktop adds Features/Gallery nav). Sections: hero eyebrow + H1 + preserved no-code subcopy, gold primary + Browse Datasets secondary CTA, labeled CSS phone/window preview placeholder (no fake screenshot; real app screenshot still pending), 4 SVG-icon feature cards including Train in Seconds and API & MCP for AI Agents (Coming soon), capability strip, final CTA band, compact footer with `PickLanguage` and attribution/no `margin-top: auto` gap. All copy localized in en / zh-HK / zh-CN, styles converted to rem. UA detection exists in repo (`getContextIsMobile`/`getContextIsDesktop` in `server/app/context.ts`, `classifyUserAgent` in `db/user-agent.ts`) but is intentionally unused for layout; responsive CSS handles resize/tablet/proxy caches and Firefox/Safari without client hints.
+
+## [2026-12-18 19:45] #8 — Landing page design file stored outside git (local Documents + shared Drive)
+
+Type: decision
+
+Status: current
+
+`.op` design files are not kept in git. Removed the local-only commits `c17603e` (`ui: add OpenPencil landing page design source`) and `e637447` (`docs: journal landing page OpenPencil design source`) by resetting master to `b285bb1` (not pushed; preview worktree at `/home/beenotung/workspace/local/landing-page-preview` untouched on `e02ffe3`). Canonical copies of the landing page design live locally at `~/Documents/design/image-ai-builder/landing-page.op` and in the shared Google Drive folder "Feelings AI Design" (`1OQpYptPvzmSzHuJdnOkKwpSBTSbQki6h`) → `image-ai-builder/landing-page.op` (file id `13HI9AbG_g3Gx9t3ymctDOiSYpTxth-lO`, md5 `12739c2d…`); auxiliary docs/exports (IMPLEMENTATION.md, REPORT.md, PNGs, preview.html, logo assets) live in `image-ai-builder/exports/` on Drive and in `~/agent/sessions/2026-12-18-landing-page-design/` (session folder is scratch/build scripts/exports/reports only; its `.op` duplicate was trashed with `gio trash`). The native OpenPencil editor on `:3100` runs from the Documents copy. Convention and Drive layout recorded in `~/agent/memory/global/openpencil.md` ("Where `.op` design files live (not git)").
+
+## [2026-12-18 20:16] #9 — Landing preview illustration, scroll anchor and mobile header polish
+
+Type: event
+
+On branch `landing-page-redesign` (worktree `/home/beenotung/workspace/local/landing-page-preview`, preview on `:8101`), implemented the latest landing feedback in commit `247f7ae`: exported the app-preview illustration from OpenPencil (`op --port 3100 export --item n34`, 2x, Phone Frame of `Landing · Mobile 390 (Primary)`; desktop `n258` is byte-identical), then cropped the annotation canvas region (504x380, no sky, no phone bezel) to `public/landing-preview-app.png`. Both mobile and desktop render that one cropped illustration inside `.landing-preview-frame` with no wrapper border/background/padding or fake browser chrome, rounded corners and `mask-image: linear-gradient(to bottom, #000 80%, transparent 100%)` fading the bottom edge into the purple gradient; desktop is 30rem wide, mobile max 21rem. Also fixed the desktop Features nav link not scrolling inside `ion-content`: `onclick="scrollToAnchor(event)"` uses `scrollIntoView({behavior:'smooth', block:'start'})` with `scroll-margin-top: 4rem`/`4.5rem` on `#features`; added localized multi-device copy (`Works on phone, tablet, and desktop — no install.` + `Phone · Tablet · Desktop` chip) and enlarged the mobile header lockup (logo 46.8x40px, product name 1rem/700, compact gaps) so it fits Login/Get Started on 390px without truncation. Verified prettier, `npm run build:server`, curl HTML/image 200, and Playwright default-window check (no resize) with a 390px iframe for mobile header/preview and a 1280px iframe for desktop preview; Features click changed ion-content scrollTop and placed `#features` at 64px under the header with no console errors.
+
+## [2026-12-18 20:23] #10 — Landing preview uses updated phone-frame export with UI controls
+
+Type: event
+
+User clarified the earlier crop removed the app UI chrome/controls; the intent was only to trim excess top sky so the preview is shorter, keeping the phone frame and controls. Replaced `public/landing-preview-app.png` with the design workstream's updated 2x phone-frame export `~/agent/sessions/2026-12-18-landing-page-design/landing-preview-mobile.png` (538x1028, also in `~/Documents/design/image-ai-builder/exports/`; trimmed sky + arrow keys removed, shows status/app bar, Class Label row, Fit Image/Fit Box, canvas with boxes, and both toolbar rows). `home.tsx` renders it as the hero preview on both mobile and desktop with no wrapper border/bg/chrome, bottom fade mask `linear-gradient(to bottom, #000 95%, transparent 100%)`, rounded corners, and responsive widths 15rem mobile / 16rem desktop (2x crisp). Commit `4c52333` on `landing-page-redesign`; verified prettier, `npm run build:server`, curl 200, and Playwright default-window checks (390px and 1280px iframes: image 240x458.6 / 256x489.2, no frame chrome, mask applied, Features scroll anchor still lands at 64px, zero console errors).
+
+## [2026-12-18 20:30] #11 — Landing preview asset refreshed with icon-only controls
+
+Type: event
+
+Sync `public/landing-preview-app.png` with the design workstream's newest `landing-preview-mobile.png` / `preview-mobile.png` export (2x 538x1028, 60,793 bytes, md5 `69502952d25ee592b495cc2270c6f32d`): arrow keys removed, larger icon-only bottom controls, sky trimmed ~26%, phone frame + UI kept. No `home.tsx` changes needed (width 538 × height 1028 unchanged; 15rem mobile / 16rem desktop sizing, no wrapper frame/bg, bottom fade mask unchanged). Commit `e3fb293` on `landing-page-redesign`; prettier check and `npm run build:server` passed; `http://localhost:8101/landing-preview-app.png` returns 200 with matching md5; Playwright default-window check via 390px/1280px iframes confirmed updated asset renders with fade and no frame chrome, and Features anchor still works with zero console errors.
+
+## [2026-12-18 22:26] #12 — Landing preview shows full phone without bottom fade
+
+Type: event
+
+With larger icon-only controls, user asked to show the complete phone illustration. Removed the bottom fade `mask-image` and extra `border-radius` from `.landing-preview-image` in `home.tsx` (base and desktop overrides), keeping the transparent wrapper (no border/bg/chrome) and 15rem mobile / 16rem desktop sizing. Exported PNG 538x1028 has its own rounded bezel and transparent corners, which render cleanly on the purple gradient. Commit `6434d18` on `landing-page-redesign`; prettier + `npm run build:server` passed; page 200, image 200 (60,793 bytes), no `mask-image` in HTML; Playwright default-window checks via 390px/1280px iframes confirmed `mask: none`, `borderRadius: 0px`, full phone with bottom bezel/home indicator visible, Features anchor still lands at ~64px, zero console errors.
+
+## [2026-12-18 22:31] #13 — Landing phone preview updated to 539x1029 bezel-fixed export
+
+Type: event
+
+Synced `public/landing-preview-app.png` with design workstream's latest phone illustration (`landing-preview-mobile.png` / `preview-mobile.png`, 539x1029, 62,346 bytes, md5 `f59acd20e04f8cbb5b82791e34d135f3`, bezel/shadow fix) and updated `img` width/height attributes in `home.tsx` from 538x1028 to 539x1029. CSS sizing (15rem mobile / 16rem desktop, height auto), full-phone display with no fade/border/bg/chrome unchanged. Commit `2ddb6de` on `landing-page-redesign`; prettier + `npm run build:server` passed; page 200 with updated attrs, served image 200 with matching md5; Playwright default-window check via 390px/1280px iframes confirmed natural 539x1029, mask none, border-radius 0, wrapper transparent, full phone visible, Features anchor at ~64px, zero console errors.
