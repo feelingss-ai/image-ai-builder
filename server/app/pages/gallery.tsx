@@ -1,10 +1,13 @@
 import { o } from '../jsx/jsx.js'
 import { Routes } from '../routes.js'
+import { LayoutType } from '../../config.js'
 import Style from '../components/style.js'
 import { DynamicContext } from '../context.js'
 import { mapArray } from '../components/fragment.js'
 import { Link } from '../components/router.js'
 import { Locale, Title } from '../components/locale.js'
+import { appIonTabBar } from '../components/app-tab-bar.js'
+import { fitIonFooter, selectIonTab } from '../styles/mobile-style.js'
 import { proxy } from '../../../db/proxy.js'
 import { db } from '../../../db/db.js'
 import { getDisplayName } from './profile.js'
@@ -301,21 +304,43 @@ let page = (
     <ion-content id="Gallery" class="ion-padding">
       <Main />
     </ion-content>
+    <ion-footer>
+      {appIonTabBar}
+      {selectIonTab('gallery')}
+    </ion-footer>
+    {fitIonFooter}
   </>
 )
 
-// logged-in users get a back button to their project list; guests don't
-// (there is nothing to go back to)
+// logged-in users get a back button to their project list; guests go back
+// to the landing page
 function GalleryBackButton(attrs: {}, context: DynamicContext) {
   let user = getAuthUser(context)
-  if (!user) return null
-  return <IonBackButton href="/app/project" backText="Project" color="light" />
+  if (user) {
+    return (
+      <IonBackButton href="/app/project" backText="Project" color="light" />
+    )
+  }
+  return <IonBackButton href="/" color="light" />
 }
 
-// admins get a Review button in the header to jump to the report review page
+// admins get a Review button in the header to jump to the report review page;
+// guests get Login / Register links
 function GalleryToolbarExtra(attrs: {}, context: DynamicContext) {
   let user = getAuthUser(context)
-  if (!user?.is_admin) return null
+  if (!user) {
+    return (
+      <ion-buttons slot="end">
+        <IonButton url="/login" color="light">
+          <Locale en="Login" zh_hk="登入" zh_cn="登录" />
+        </IonButton>
+        <IonButton url="/register" color="light">
+          <Locale en="Register" zh_hk="註冊" zh_cn="注册" />
+        </IonButton>
+      </ion-buttons>
+    )
+  }
+  if (!user.is_admin) return null
   return (
     <ion-buttons slot="end">
       <IonButton url="/report-content/review">
@@ -332,6 +357,7 @@ let routes = {
     description:
       'Browse and search public datasets shared by the Image AI Builder community',
     node: page,
+    layout_type: LayoutType.ionic,
   },
 } satisfies Routes
 

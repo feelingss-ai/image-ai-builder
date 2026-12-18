@@ -17,6 +17,12 @@ export let appIonTabBar = (
         href: '/app/project',
       },
       {
+        tab: 'gallery',
+        icon: 'images',
+        label: <Locale en="Gallery" zh_hk="畫廊" zh_cn="画廊" />,
+        href: '/gallery',
+      },
+      {
         tab: 'notice',
         icon: 'notifications',
         label: <Locale en="Notice" zh_hk="通知" zh_cn="通知" />,
