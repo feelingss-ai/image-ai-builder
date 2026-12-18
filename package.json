@@ -39,15 +39,6 @@
     "**/*.json": "format-json-cli",
     "**/*.{ts,tsx}": "node ./scripts/tsc.js"
   },
-  "pnpm": {
-    "onlyBuiltDependencies": [
-      "argon2",
-      "better-sqlite3",
-      "esbuild",
-      "core-js",
-      "@tensorflow/tfjs-node"
-    ]
-  },
   "dependencies": {
     "@beenotung/tslib": "^24.26.0",
     "@ionic/core": "^8.8.18",
