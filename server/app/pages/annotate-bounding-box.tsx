@@ -58,6 +58,25 @@ ion-select-option.conflicting-label {
   text-decoration: line-through;
 }
 
+/* Header: leave room for the back button and keep the title single-line,
+   ellipsizing it instead of overlapping the back button on narrow screens. */
+#AnnotateBoundingBoxHeader ion-title {
+  min-width: 0;
+}
+
+#AnnotateBoundingBoxHeader ion-title.ios {
+  padding-inline: 6.5rem;
+}
+
+@media (max-width: 480px) {
+  #AnnotateBoundingBoxHeader ion-title.ios {
+    padding-inline: 3rem;
+  }
+  #AnnotateBoundingBoxHeader ion-button.ios-only span {
+    display: none;
+  }
+}
+
 #bounding_box_canvas {
   width: calc(100% - 1rem);
   height: 400px;
@@ -2992,11 +3011,11 @@ let routes = {
         node: (
           <>
             {style}
-            <ion-header>
+            <ion-header id="AnnotateBoundingBoxHeader">
               <ion-toolbar>
                 <ProjectPageBackButton />
                 <ion-title role="heading" aria-level="1">
-                  {pageTitle}
+                  <ProjectPageTitle t={pageTitle} short />
                 </ion-title>
               </ion-toolbar>
             </ion-header>
