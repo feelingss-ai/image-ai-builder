@@ -63,3 +63,9 @@ User clarified the earlier crop removed the app UI chrome/controls; the intent w
 Type: event
 
 Sync `public/landing-preview-app.png` with the design workstream's newest `landing-preview-mobile.png` / `preview-mobile.png` export (2x 538x1028, 60,793 bytes, md5 `69502952d25ee592b495cc2270c6f32d`): arrow keys removed, larger icon-only bottom controls, sky trimmed ~26%, phone frame + UI kept. No `home.tsx` changes needed (width 538 × height 1028 unchanged; 15rem mobile / 16rem desktop sizing, no wrapper frame/bg, bottom fade mask unchanged). Commit `e3fb293` on `landing-page-redesign`; prettier check and `npm run build:server` passed; `http://localhost:8101/landing-preview-app.png` returns 200 with matching md5; Playwright default-window check via 390px/1280px iframes confirmed updated asset renders with fade and no frame chrome, and Features anchor still works with zero console errors.
+
+## [2026-12-18 22:26] #12 — Landing preview shows full phone without bottom fade
+
+Type: event
+
+With larger icon-only controls, user asked to show the complete phone illustration. Removed the bottom fade `mask-image` and extra `border-radius` from `.landing-preview-image` in `home.tsx` (base and desktop overrides), keeping the transparent wrapper (no border/bg/chrome) and 15rem mobile / 16rem desktop sizing. Exported PNG 538x1028 has its own rounded bezel and transparent corners, which render cleanly on the purple gradient. Commit `6434d18` on `landing-page-redesign`; prettier + `npm run build:server` passed; page 200, image 200 (60,793 bytes), no `mask-image` in HTML; Playwright default-window checks via 390px/1280px iframes confirmed `mask: none`, `borderRadius: 0px`, full phone with bottom bezel/home indicator visible, Features anchor still lands at ~64px, zero console errors.
