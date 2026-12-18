@@ -129,3 +129,9 @@ Follow-up commits on `annotate-ui`: `1cceab6` centered the `Minimap` label absol
 Type: event
 
 In commit `5c3e0b4`, minimap collapse/size choices persist in `localStorage` under `annotate:minimap-collapsed` (`'true'`/`'false'`) and `annotate:minimap-size` (`'large'`/`'small'`), with try/catch guards and defaults expanded/small when unset. `restoreMinimapPreference()` runs in `initPage()` to apply classes, `updateMinimapControls()` aria/labels/icons and `resizeEditorCanvases()`. Verified in 390px iframe with reload: large+collapsed restores `collapsed size-large` and Show button; small+expanded restores default expanded with Large button/Hide; storage keys match values and no overflow.
+
+## [2026-12-18 23:16] #23 — Keep minimap border consistent in both shown and collapsed states
+
+Type: event
+
+In commit `0e626aa`, removed the collapsed-only `border-bottom: none` override on `#minimap-panel.collapsed` so both shown and collapsed states keep the same `1px solid #d7dce2` border and `#f8f9fb` background. Verified at 390px iframe: expanded and collapsed both report same border top/bottom/background; label centered; Show/Collapse toggle rect identical (`314..382` width 68); preview height changes 479.25 ↔ 612.41; no overflow.
