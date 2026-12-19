@@ -36,6 +36,10 @@ let pageTitle = (
   <Locale en="Public Dataset" zh_hk="公開數據集" zh_cn="公开数据集" />
 )
 
+let privatePageTitle = (
+  <Locale en="Private Dataset" zh_hk="私人數據集" zh_cn="私有数据集" />
+)
+
 let style = Style(/* css */ `
 #PublicDataset {
 }
@@ -55,6 +59,9 @@ let style = Style(/* css */ `
   border-radius: 10px;
   background: var(--ion-color-success, #2dd36f);
   color: white;
+}
+.public-dataset-badge--private {
+  background: var(--ion-color-medium, #92949c);
 }
 .public-dataset-download {
   display: inline-flex;
@@ -154,7 +161,10 @@ function ImageGrid(attrs: { filenames: string[] }) {
 function Main(attrs: {}, context: DynamicContext) {
   let user = getAuthUser(context)
   let project = getContextProject(context)
-  if (!project || !canViewProject(user, project)) return <NotFound />
+  if (!project) return <NotFound />
+  if (!canViewProject(user, project)) {
+    return <PrivateNotice showLogin={!user} />
+  }
 
   let project_id = project.id!
   let creator = proxy.user[project.creator_id]
@@ -179,10 +189,17 @@ function Main(attrs: {}, context: DynamicContext) {
     <>
       <div class="public-dataset-header">
         <h2>{project.title}</h2>
-        <span class="public-dataset-badge">
-          <ion-icon name="globe-outline"></ion-icon>
-          <Locale en="Public" zh_hk="公開" zh_cn="公开" />
-        </span>
+        {project.is_public ? (
+          <span class="public-dataset-badge">
+            <ion-icon name="globe-outline"></ion-icon>
+            <Locale en="Public" zh_hk="公開" zh_cn="公开" />
+          </span>
+        ) : (
+          <span class="public-dataset-badge public-dataset-badge--private">
+            <ion-icon name="lock-closed-outline"></ion-icon>
+            <Locale en="Private" zh_hk="私人" zh_cn="私有" />
+          </span>
+        )}
         {image_count > 0 ? (
           <a
             class="public-dataset-download"
@@ -214,9 +231,9 @@ function Main(attrs: {}, context: DynamicContext) {
         <p class="public-dataset-meta">
           <ion-icon name="lock-closed-outline" />{' '}
           <Locale
-            en="This is a preview — the dataset is private."
-            zh_hk="這是預覽 — 此數據集為私人。"
-            zh_cn="这是预览 — 此数据集为私人。"
+            en="Private preview — only members can view this dataset."
+            zh_hk="私人預覽 — 只有成員可以查看此數據集。"
+            zh_cn="私有预览 — 只有成员可以查看此数据集。"
           />
         </p>
       ) : null}
@@ -339,22 +356,58 @@ function NotFound(attrs: {}) {
   )
 }
 
-let page = (
-  <>
-    {style}
-    <ion-header>
-      <ion-toolbar>
-        <IonBackButton href="/gallery" backText="Gallery" />
-        <ion-title role="heading" aria-level="1">
-          {pageTitle}
-        </ion-title>
-      </ion-toolbar>
-    </ion-header>
-    <ion-content id="PublicDataset" class="ion-padding">
-      <Main />
-    </ion-content>
-  </>
-)
+function PrivateNotice(attrs: { showLogin?: boolean }) {
+  return (
+    <div style="margin: auto; width: fit-content; text-align: center; max-width: 24rem;">
+      <div class="ion-padding ion-margin">
+        <ion-icon
+          name="lock-closed-outline"
+          style="font-size: 2rem;"
+        ></ion-icon>
+        <p>
+          <Locale
+            en="This dataset is private. Log in or contact the owner if you have access."
+            zh_hk="此數據集為私人。如你有權限，請登入或聯絡擁有者。"
+            zh_cn="此数据集为私有。如你有权限，请登录或联系所有者。"
+          />
+        </p>
+      </div>
+      <div style="display: flex; gap: 0.75rem; justify-content: center; flex-wrap: wrap;">
+        {attrs.showLogin ? (
+          <Link href="/login">
+            <Locale en="Login" zh_hk="登入" zh_cn="登录" />
+          </Link>
+        ) : null}
+        <Link href="/gallery">
+          <Locale
+            en="Browse Public Datasets"
+            zh_hk="瀏覽公開數據集"
+            zh_cn="浏览公开数据集"
+          />
+        </Link>
+      </div>
+    </div>
+  )
+}
+
+function Page(attrs: { isPublic: boolean }) {
+  return (
+    <>
+      {style}
+      <ion-header>
+        <ion-toolbar>
+          <IonBackButton href="/gallery" backText="Gallery" />
+          <ion-title role="heading" aria-level="1">
+            {attrs.isPublic ? pageTitle : privatePageTitle}
+          </ion-title>
+        </ion-toolbar>
+      </ion-header>
+      <ion-content id="PublicDataset" class="ion-padding">
+        <Main />
+      </ion-content>
+    </>
+  )
+}
 
 // ---------------------------------------------------------------------------
 // public dataset download (YOLO detect zip, http streaming)
@@ -470,10 +523,9 @@ let routes = {
     resolve(context) {
       let user = getAuthUser(context)
       let project = getContextProject(context)
-      // missing or private (non-member) -> same not-found message, so the
-      // existence of private projects is not leaked
-      if (!project || !canViewProject(user, project)) {
+      if (!project) {
         return {
+          status: 404,
           title: title('Dataset Not Found'),
           description: 'Public dataset not found',
           node: (
@@ -494,10 +546,37 @@ let routes = {
           ),
         }
       }
+      if (!canViewProject(user, project)) {
+        return {
+          status: 403,
+          title: title('Private Dataset'),
+          description: 'This dataset is private',
+          node: (
+            <>
+              {style}
+              <ion-header>
+                <ion-toolbar>
+                  <IonBackButton href="/gallery" backText="Gallery" />
+                  <ion-title role="heading" aria-level="1">
+                    {privatePageTitle}
+                  </ion-title>
+                </ion-toolbar>
+              </ion-header>
+              <ion-content id="PublicDataset" class="ion-padding">
+                <PrivateNotice showLogin={!user} />
+              </ion-content>
+            </>
+          ),
+        }
+      }
       return {
+        // reset status because matchRoute() mutates the shared route object
+        status: 200,
         title: title(project.title),
-        description: `Public dataset: ${project.title} — browse images, labels and annotation stats`,
-        node: page,
+        description: project.is_public
+          ? `Public dataset: ${project.title} — browse images, labels and annotation stats`
+          : `Private dataset: ${project.title} — browse images, labels and annotation stats`,
+        node: <Page isPublic={!!project.is_public} />,
       }
     },
   },
