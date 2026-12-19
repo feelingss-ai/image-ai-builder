@@ -209,7 +209,7 @@ function attachVideoEvents(elements: VideoElements) {
     input.addEventListener('change', () => {
       let file = input.files && input.files[0]
       input.value = ''
-      if (file) loadVideo(file, elements)
+      if (file) loadVideoFile(file)
     })
   })
 
@@ -1801,9 +1801,23 @@ export function initVideoUploadPage() {
   updateSampleModeUi(elements, state.sampleMode)
   renderGrid(elements)
   updateVideoUi(elements)
+  ;(window as any).__uploadVideoFileLoader = (file: File) =>
+    loadVideo(file, elements)
 }
 
-Object.assign(window, { initVideoUploadPage, switchUploadMode })
+export function loadVideoFile(file: File) {
+  let loader = (window as any).__uploadVideoFileLoader as
+    ((file: File) => void) | undefined
+  if (!loader) {
+    if (!document.getElementById('uploadVideoPanel')) return
+    initVideoUploadPage()
+    loader = (window as any).__uploadVideoFileLoader as
+      ((file: File) => void) | undefined
+  }
+  if (loader) loader(file)
+}
+
+Object.assign(window, { initVideoUploadPage, switchUploadMode, loadVideoFile })
 
 let observerFlag = '__videoUploadObserver'
 if (typeof document !== 'undefined' && !(window as any)[observerFlag]) {

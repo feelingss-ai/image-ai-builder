@@ -1031,8 +1031,23 @@ var VIDEO_DROP_EXTENSIONS = ['.mp4', '.m4v', '.mov', '.webm', '.ogv', '.mkv', '.
 
 function hasDroppedFiles(event) {
   var transfer = event.dataTransfer
-  if (!transfer || !transfer.types) return false
-  return Array.prototype.indexOf.call(transfer.types, 'Files') !== -1
+  if (!transfer) return false
+  var types = transfer.types
+  if (types && typeof types.length === 'number') {
+    for (var i = 0; i < types.length; i++) {
+      var type = String(types[i] || (types.item ? types.item(i) : '') || '').toLowerCase()
+      if (type === 'files' || type.indexOf('application/x-moz-file') === 0) {
+        return true
+      }
+    }
+  }
+  var items = transfer.items
+  if (items && typeof items.length === 'number') {
+    for (var j = 0; j < items.length; j++) {
+      if (items[j] && items[j].kind === 'file') return true
+    }
+  }
+  return !!(transfer.files && transfer.files.length > 0)
 }
 
 function isDroppedImageFile(file) {
@@ -1058,12 +1073,22 @@ function notifyUploadDrop(message, icon) {
 }
 
 function loadDroppedVideo(videoFile) {
+  if (typeof loadVideoFile === 'function') {
+    loadVideoFile(videoFile)
+    return
+  }
   var input = document.getElementById('videoFileInput')
   if (!input) return
-  var transfer = new DataTransfer()
-  transfer.items.add(videoFile)
-  input.files = transfer.files
-  input.dispatchEvent(new Event('change', { bubbles: true }))
+  try {
+    var transfer = new DataTransfer()
+    transfer.items.add(videoFile)
+    input.files = transfer.files
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+  } catch (error) {
+    var message = 'Cannot load dropped video: ' + (videoFile.name || 'file')
+    showVideoDropError(message)
+    notifyUploadDrop(message, 'error')
+  }
 }
 
 function handleUploadDrop(fileList) {
@@ -1124,69 +1149,96 @@ function hideUploadDropOverlays() {
   }
 }
 
-function bindUploadDropZone(options) {
-  var panel = document.getElementById(options.panelId)
-  var overlay = document.getElementById(options.overlayId)
-  if (!panel || !overlay || panel.dataset.dropBound === '1') return
-  panel.dataset.dropBound = '1'
-  var depth = 0
-  function showOverlay() {
-    panel.classList.add('drag-over')
-    overlay.classList.add('visible')
-  }
-  function hideOverlay() {
-    depth = 0
-    panel.classList.remove('drag-over')
-    overlay.classList.remove('visible')
-  }
-  panel.addEventListener('dragenter', function(event) {
-    if (!hasDroppedFiles(event)) return
-    event.preventDefault()
-    depth++
-    showOverlay()
-  })
-  panel.addEventListener('dragover', function(event) {
-    if (!hasDroppedFiles(event)) return
-    event.preventDefault()
-    if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy'
-    if (!overlay.classList.contains('visible')) showOverlay()
-  })
-  panel.addEventListener('dragleave', function(event) {
-    if (!hasDroppedFiles(event)) return
-    depth--
-    if (depth <= 0) hideOverlay()
-  })
-  panel.addEventListener('drop', function(event) {
-    if (!hasDroppedFiles(event)) return
-    event.preventDefault()
-    hideOverlay()
-    options.onDrop(event.dataTransfer ? event.dataTransfer.files : null)
-  })
+function getActiveUploadPanel() {
+  var videoPanel = document.getElementById('uploadVideoPanel')
+  if (videoPanel && !videoPanel.hidden) return videoPanel
+  var imagesPanel = document.getElementById('uploadImagesPanel')
+  if (imagesPanel && !imagesPanel.hidden) return imagesPanel
+  return null
 }
 
-window.addEventListener('dragover', function(event) {
-  if (!hasDroppedFiles(event)) return
-  event.preventDefault()
-})
-window.addEventListener('drop', function(event) {
-  if (!hasDroppedFiles(event)) return
-  var handledByPanel = event.defaultPrevented
-  event.preventDefault()
-  if (handledByPanel) return
-  hideUploadDropOverlays()
-  handleUploadDrop(event.dataTransfer ? event.dataTransfer.files : null)
-})
+function showUploadDropOverlay() {
+  var panel = getActiveUploadPanel()
+  if (!panel) return
+  panel.classList.add('drag-over')
+  var overlay = document.getElementById(
+    panel.id === 'uploadVideoPanel' ? 'videoDropOverlay' : 'imageDropOverlay',
+  )
+  if (overlay) overlay.classList.add('visible')
+}
 
-bindUploadDropZone({
-  panelId: 'uploadImagesPanel',
-  overlayId: 'imageDropOverlay',
-  onDrop: handleUploadDrop,
-})
-bindUploadDropZone({
-  panelId: 'uploadVideoPanel',
-  overlayId: 'videoDropOverlay',
-  onDrop: handleUploadDrop,
-})
+function initUploadDropEvents() {
+  if (window.__uploadDropEventsBound) return
+  window.__uploadDropEventsBound = true
+  var dragDepth = 0
+
+  function isUploadPage() {
+    return !!(
+      document.getElementById('uploadImagesPanel') &&
+      document.getElementById('uploadVideoPanel')
+    )
+  }
+
+  window.addEventListener(
+    'dragenter',
+    function(event) {
+      if (!hasDroppedFiles(event) || !isUploadPage()) return
+      event.preventDefault()
+      dragDepth++
+      showUploadDropOverlay()
+    },
+    true,
+  )
+
+  window.addEventListener(
+    'dragover',
+    function(event) {
+      if (!hasDroppedFiles(event) || !isUploadPage()) return
+      event.preventDefault()
+      try {
+        if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy'
+      } catch (error) {}
+      if (dragDepth <= 0) dragDepth = 1
+      showUploadDropOverlay()
+    },
+    true,
+  )
+
+  window.addEventListener(
+    'dragleave',
+    function(event) {
+      if (!hasDroppedFiles(event) || !isUploadPage()) return
+      dragDepth--
+      if (dragDepth <= 0) {
+        dragDepth = 0
+        hideUploadDropOverlays()
+      }
+    },
+    true,
+  )
+
+  window.addEventListener(
+    'drop',
+    function(event) {
+      if (!hasDroppedFiles(event) || !isUploadPage()) return
+      event.preventDefault()
+      dragDepth = 0
+      hideUploadDropOverlays()
+      handleUploadDrop(event.dataTransfer ? event.dataTransfer.files : null)
+    },
+    true,
+  )
+
+  window.addEventListener(
+    'dragend',
+    function() {
+      if (isUploadPage()) hideUploadDropOverlays()
+    },
+    true,
+  )
+}
+
+initUploadDropEvents()
 
 // initVirtualScroll() is now auto-called by the virtual-scroll plugin
 // after ion-content is upgraded (see client/virtual-scroll.ts)
