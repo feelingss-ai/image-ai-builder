@@ -655,12 +655,24 @@ let style = Style(/* css */ `
   align-items: center;
   justify-content: space-between;
   gap: 0.35rem 0.5rem;
+  min-width: 0;
+  box-sizing: border-box;
+}
+#UploadImage .video-batch-label-row--child {
+  margin-inline-start: min(
+    calc(0.5rem + var(--label-depth, 1) * 0.75rem),
+    2.5rem
+  );
+  padding-inline-start: 0.5rem;
+  border-inline-start: 0.1875rem solid #2563eb;
 }
 #UploadImage .video-batch-label-title {
   flex: 1 1 8rem;
   min-width: 0;
   font-size: 0.85rem;
+  line-height: 1.35;
   color: #344054;
+  white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 #UploadImage .video-batch-segment {
@@ -1062,10 +1074,10 @@ function Main(attrs: {}, context: DynamicContext) {
   let orderedLabels = orderLabelsByHierarchy(
     select_project_label.all({ project_id }),
   )
-  let videoLabels = orderedLabels.map(({ label, treePrefix }) => ({
+  let videoLabels = orderedLabels.map(({ label, depth }) => ({
     id: label.id!,
     title: label.title,
-    text: treePrefix + label.title,
+    depth,
   }))
   let labelDeps: Record<string, number | null> = {}
   for (let { label } of orderedLabels) {
@@ -1471,11 +1483,20 @@ function Main(attrs: {}, context: DynamicContext) {
               ) : (
                 mapArray(videoLabels, label => (
                   <div
-                    class="video-batch-label-row"
+                    class={
+                      label.depth > 0
+                        ? 'video-batch-label-row video-batch-label-row--child'
+                        : 'video-batch-label-row'
+                    }
                     data-label-id={label.id}
                     data-value=""
+                    style={
+                      label.depth > 0
+                        ? `--label-depth: ${label.depth}`
+                        : undefined
+                    }
                   >
-                    <span class="video-batch-label-title">{label.text}</span>
+                    <span class="video-batch-label-title">{label.title}</span>
                     <div
                       class="video-batch-segment"
                       role="radiogroup"
@@ -1936,12 +1957,26 @@ async function ApplyLabels(context: ExpressContext) {
     let body = getContextFormBody(context)
     let input = applyLabelsParser.parse(body)
     let conflictMap = getProjectConflictMap(project_id)
+    let answerByLabel = new Map(
+      input.labels.map(item => [item.label_id, item.answer]),
+    )
+    let hasParentNo = (labelId: number): boolean => {
+      let visited = new Set<number>()
+      let current = proxy.label[labelId]?.dependency_id
+      while (current != null && !visited.has(current)) {
+        visited.add(current)
+        if (answerByLabel.get(current) === 0) return true
+        current = proxy.label[current]?.dependency_id
+      }
+      return false
+    }
     for (let image_id of input.image_ids) {
       let image = proxy.image[image_id]
       if (!image || image.project_id !== project_id) {
         throw 'image not found'
       }
       for (let { label_id, answer } of input.labels) {
+        if (hasParentNo(label_id)) continue
         applyLabelAnswer({
           image_id,
           label_id,

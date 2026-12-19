@@ -439,23 +439,8 @@ function applyVideoLabelValue(
     for (let conflictId of conflicts[String(labelId)] || []) {
       if (conflictId !== labelId) targets.set(conflictId, 'no')
     }
-  } else if (value === 'no') {
-    let stack = [labelId]
-    let visited = new Set<number>()
-    while (stack.length > 0) {
-      let current = stack.pop()!
-      if (visited.has(current)) continue
-      visited.add(current)
-      targets.set(current, 'no')
-      for (let key of Object.keys(deps)) {
-        if (Number(deps[key]) === current) {
-          let child = Number(key)
-          if (!visited.has(child)) stack.push(child)
-        }
-      }
-    }
   } else {
-    targets.set(labelId, '')
+    targets.set(labelId, value)
   }
   for (let [id, rowValue] of targets) {
     let row = elements.labelList.querySelector<HTMLElement>(
@@ -463,6 +448,42 @@ function applyVideoLabelValue(
     )
     if (row) setVideoLabelRowValue(row, rowValue)
   }
+  updateVideoLabelVisibility(elements)
+}
+
+function updateVideoLabelVisibility(elements: VideoElements) {
+  let deps: Record<string, number | null> = {}
+  try {
+    deps = JSON.parse(elements.labelList.dataset.labelDeps || '{}')
+  } catch {}
+  elements.labelList
+    .querySelectorAll<HTMLElement>('.video-batch-label-row')
+    .forEach(row => {
+      let labelId = row.dataset.labelId
+      if (!labelId) return
+      let hiddenByParentNo = false
+      let visited = new Set<string>()
+      let parent = deps[labelId]
+      while (parent != null && !visited.has(String(parent))) {
+        visited.add(String(parent))
+        let parentRow = elements.labelList.querySelector<HTMLElement>(
+          '.video-batch-label-row[data-label-id="' + parent + '"]',
+        )
+        if (parentRow && parentRow.dataset.value === 'no') {
+          hiddenByParentNo = true
+          break
+        }
+        parent = deps[String(parent)]
+      }
+      if (hiddenByParentNo) {
+        row.hidden = true
+        if ((row.dataset.value || '') !== '') {
+          setVideoLabelRowValue(row, '')
+        }
+      } else {
+        row.hidden = false
+      }
+    })
   updateVideoLabelSummary(elements)
 }
 

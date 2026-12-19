@@ -38,6 +38,9 @@ let style = Style(/* css */ `
 #ImportDataset .batch-labels {
   margin-top: 1.5rem;
 }
+#ImportDataset [hidden] {
+  display: none !important;
+}
 #ImportDataset .label-row {
   display: flex;
   flex-direction: column;
@@ -100,8 +103,10 @@ function getBatchDependentsMap() {
 function getAncestors(labelId) {
   var deps = window.batchLabelDeps;
   var out = [];
+  var visited = {};
   var cur = deps[labelId] != null ? (typeof deps[labelId] === 'number' ? deps[labelId] : parseInt(deps[labelId], 10)) : null;
-  while (cur) {
+  while (cur && !visited[cur]) {
+    visited[cur] = true;
     out.push(cur);
     cur = deps[cur] != null ? (typeof deps[cur] === 'number' ? deps[cur] : parseInt(deps[cur], 10)) : null;
   }
@@ -115,8 +120,34 @@ function getDescendants(labelId, map) {
   }
   return out;
 }
+function updateBatchChildVisibility() {
+  document.querySelectorAll('.batch-label-row').forEach(function(row) {
+    var labelIdStr = row.dataset.labelId;
+    if (!labelIdStr) return;
+    var ancestors = getAncestors(labelIdStr);
+    var hiddenByParentNo = false;
+    for (var i = 0; i < ancestors.length; i++) {
+      var parentRow = document.querySelector('.batch-label-row[data-label-id="' + ancestors[i] + '"]');
+      if (parentRow) {
+        var parentSeg = parentRow.querySelector('ion-segment');
+        if (parentSeg && parentSeg.value === 'no') {
+          hiddenByParentNo = true;
+          break;
+        }
+      }
+    }
+    if (hiddenByParentNo) {
+      row.hidden = true;
+      var ownSeg = row.querySelector('ion-segment');
+      if (ownSeg && ownSeg.value !== '') ownSeg.value = '';
+    } else {
+      row.hidden = false;
+    }
+  });
+}
 function setupBatchLabelDepsCascade() {
   var dependentsMap = getBatchDependentsMap();
+  updateBatchChildVisibility();
   document.addEventListener('ionChange', function(e) {
     var segment = e.target;
     if (!segment || segment.tagName !== 'ION-SEGMENT') return;
@@ -150,10 +181,11 @@ function setupBatchLabelDepsCascade() {
         var row3 = document.querySelector('.batch-label-row[data-label-id="' + descendants[j] + '"]');
         if (row3) {
           var seg3 = row3.querySelector('ion-segment');
-          if (seg3) seg3.value = 'no';
+          if (seg3) seg3.value = '';
         }
       }
     }
+    updateBatchChildVisibility();
   });
 }
 if (document.readyState === 'loading') {
@@ -373,7 +405,7 @@ function Main(attrs: {}, context: DynamicContext) {
               />
             </p>
           ) : (
-            mapArray(orderedLabels, ({ label, depth, treePrefix }) => (
+            mapArray(orderedLabels, ({ label, depth }) => (
               <div
                 class={
                   depth > 0
@@ -383,7 +415,7 @@ function Main(attrs: {}, context: DynamicContext) {
                 data-label-id={label.id}
                 style={depth > 0 ? `--label-depth: ${depth}` : undefined}
               >
-                <span class="label-row--title">{treePrefix + label.title}</span>
+                <span class="label-row--title">{label.title}</span>
                 <ion-segment name={'batch-label-' + label.id} value="">
                   <ion-segment-button value="">
                     <ion-label>
@@ -476,11 +508,25 @@ async function ApplyLabels(context: ExpressContext) {
     let body = getContextFormBody(context)
     let input = applyLabelsParser.parse(body)
     let conflictMap = getProjectConflictMap(project_id)
+    let answerByLabel = new Map(
+      input.labels.map(item => [item.label_id, item.answer]),
+    )
+    let hasParentNo = (labelId: number): boolean => {
+      let visited = new Set<number>()
+      let current = proxy.label[labelId]?.dependency_id
+      while (current != null && !visited.has(current)) {
+        visited.add(current)
+        if (answerByLabel.get(current) === 0) return true
+        current = proxy.label[current]?.dependency_id
+      }
+      return false
+    }
     for (let image_id of input.image_ids) {
       let image = proxy.image[image_id]
       if (!image || image.project_id !== project_id)
         throw new Error('image not found')
       for (let { label_id, answer } of input.labels) {
+        if (hasParentNo(label_id)) continue
         applyLabelAnswer({
           image_id,
           label_id,
