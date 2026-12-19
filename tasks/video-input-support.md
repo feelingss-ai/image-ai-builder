@@ -175,3 +175,7 @@ Confirmed: no video upload route or page, no video schema/migrations, no frame p
 - [ ] Store kept/sampled frames through the existing image pipeline with provenance (mode, timestamp, frame index, scene/cluster, score)
 - [ ] Show video-source indicators and export/import provenance
 - [ ] (Later) server-side extraction/embedding diversity, WebCodecs, tracking/interpolation, video-grouped train/val split
+
+## Follow-ups
+
+- [Video batch label](./video-batch-label.md) — phone test notes (video mode + photo mode fine; multi-image capture via native camera then library) and TODO: batch-mark all frames of the same video with the same label, keyed off frame provenance (`<video>_frameNNNN_HH.MM.SS.mmm.jpg`).
