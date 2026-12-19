@@ -178,6 +178,380 @@ let style = Style(/* css */ `
 #UploadImage #uploadQueueList .image-item--upload-progress.done {
   display: none;
 }
+#UploadImage [hidden] {
+  display: none !important;
+}
+#UploadImage .mode-tabs {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  margin: 0 auto 0.75rem;
+  max-width: 24rem;
+  border-radius: 0.5rem;
+  background: #eef1f5;
+}
+#UploadImage .mode-tab {
+  flex: 1;
+  min-height: 2.75rem;
+  border: 0;
+  border-radius: 0.375rem;
+  background: transparent;
+  color: #475467;
+  font-size: 0.95rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+#UploadImage .mode-tab ion-icon {
+  font-size: 1.15rem;
+}
+#UploadImage .mode-tab.active {
+  background: #ffffff;
+  color: #2563eb;
+  box-shadow: 0 0.0625rem 0.1875rem rgba(0, 0, 0, 0.15);
+}
+#UploadImage .video-panel {
+  max-width: 48rem;
+  margin: 0 auto;
+  text-align: left;
+  box-sizing: border-box;
+}
+#UploadImage .video-file-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+#UploadImage .video-file-buttons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+#UploadImage .video-file-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.5rem;
+  background: #2563eb;
+  color: #ffffff;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+#UploadImage .video-file-label-secondary {
+  background: #ffffff;
+  color: #2563eb;
+  border: 0.0625rem solid #2563eb;
+}
+#UploadImage .video-file-label ion-icon {
+  font-size: 1.2rem;
+  flex: 0 0 auto;
+}
+#UploadImage #videoFileInput,
+#UploadImage #videoCaptureInput {
+  position: absolute;
+  width: 0.1rem;
+  height: 0.1rem;
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+#UploadImage .image-upload-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+}
+#UploadImage .video-file-name {
+  font-size: 0.9rem;
+  color: #475467;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+#UploadImage .video-status {
+  margin: 0.5rem 0;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.5rem;
+  background: #eef1f5;
+  color: #344054;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+#UploadImage .video-status.error {
+  background: #fdecea;
+  color: #b42318;
+}
+#UploadImage .video-stage {
+  position: relative;
+  width: 100%;
+  background: #111111;
+  border-radius: 0.5rem;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 10rem;
+}
+#UploadImage #videoPreview {
+  position: fixed;
+  left: -0.25rem;
+  top: -0.25rem;
+  width: 0.125rem;
+  height: 0.125rem;
+  opacity: 0;
+  pointer-events: none;
+}
+#UploadImage #videoCanvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 60vh;
+  object-fit: contain;
+}
+#UploadImage .video-readout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.85rem;
+  margin-top: 0.5rem;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+#UploadImage #videoTime {
+  font-weight: 600;
+}
+#UploadImage .video-muted {
+  color: #667085;
+  font-size: 0.85rem;
+}
+#UploadImage .video-slider-wrap {
+  position: relative;
+  margin-top: 0.5rem;
+}
+#UploadImage #videoSlider {
+  width: 100%;
+  height: 2.75rem;
+  margin: 0;
+  accent-color: #2563eb;
+  touch-action: pan-y;
+}
+#UploadImage #videoTicks {
+  position: relative;
+  height: 0.75rem;
+  margin: 0 0.5rem 0.25rem;
+}
+#UploadImage .video-tick {
+  position: absolute;
+  top: 0;
+  width: 0.5rem;
+  height: 0.75rem;
+  margin-left: -0.25rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0.1875rem;
+  background: #f59e0b;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+#UploadImage .video-tick.current {
+  background: #2563eb;
+}
+#UploadImage .video-controls {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+#UploadImage .video-controls .video-btn {
+  min-width: 0;
+  padding: 0.4rem 0.35rem;
+  white-space: nowrap;
+}
+#UploadImage .video-sample-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+  align-items: end;
+}
+#UploadImage .video-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+  font-size: 0.8rem;
+  color: #475467;
+}
+#UploadImage .video-field input {
+  width: 100%;
+  min-height: 2.75rem;
+  box-sizing: border-box;
+  padding: 0.4rem 0.6rem;
+  border-radius: 0.5rem;
+  border: 0.0625rem solid #d0d5dd;
+  background: #ffffff;
+  color: #101828;
+  font-size: 1rem;
+}
+#UploadImage .video-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.9rem;
+  border-radius: 0.5rem;
+  border: 0.0625rem solid #d0d5dd;
+  background: #ffffff;
+  color: #1d2939;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+#UploadImage #videoCancelBtn {
+  grid-column: 1 / -1;
+}
+#UploadImage .video-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+#UploadImage .video-btn-primary {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #ffffff;
+}
+#UploadImage .video-btn-small {
+  min-height: 2.25rem;
+  padding: 0.3rem 0.65rem;
+  font-size: 0.85rem;
+}
+#UploadImage .video-progress {
+  margin-top: 0.5rem;
+  font-size: 0.9rem;
+  color: #475467;
+  font-variant-numeric: tabular-nums;
+}
+#UploadImage .video-kept-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 1rem;
+  font-weight: 600;
+}
+#UploadImage .video-frame-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+#UploadImage .video-frame-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 0.0625rem solid #e4e7ec;
+  border-radius: 0.5rem;
+  background: #ffffff;
+}
+#UploadImage .video-frame-card img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  background: #111111;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+#UploadImage .video-frame-caption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.2rem;
+  padding: 0.25rem 0.4rem;
+  font-size: 0.75rem;
+  color: #475467;
+  font-variant-numeric: tabular-nums;
+}
+#UploadImage .video-frame-badge {
+  color: #027a48;
+  font-weight: 600;
+}
+#UploadImage .video-frame-remove {
+  min-height: 2.25rem;
+  margin: 0 0.4rem 0.4rem;
+  padding: 0.25rem 0.5rem;
+  border: 0;
+  border-radius: 0.375rem;
+  background: #fee4e2;
+  color: #b42318;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+#UploadImage .video-frame-remove:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+#UploadImage .video-empty-hint {
+  margin-top: 0.5rem;
+  font-size: 0.85rem;
+  color: #667085;
+}
+#UploadImage .video-import-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+#UploadImage #videoUploadBtn {
+  flex: 1 1 100%;
+}
+#UploadImage #videoUploadStatus {
+  font-variant-numeric: tabular-nums;
+}
+#UploadImage .video-uploaded-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+#UploadImage .video-uploaded-item {
+  width: 5rem;
+  font-size: 0.7rem;
+  color: #475467;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+#UploadImage .video-uploaded-item img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  border: 0.0625rem solid #e4e7ec;
+  border-radius: 0.375rem;
+  margin-bottom: 0.15rem;
+}
+@media (min-width: 40rem) {
+  #UploadImage .video-sample-row {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  #UploadImage #videoCancelBtn {
+    grid-column: auto;
+  }
+}
 `)
 
 let imagePlugin = loadClientPlugin({
@@ -189,6 +563,9 @@ let sweetAlertPlugin = loadClientPlugin({
 let virtualScrollPlugin = loadClientPlugin({
   entryFile: 'dist/client/virtual-scroll.js',
 })
+let videoUploadPlugin = loadClientPlugin({
+  entryFile: 'dist/client/video-upload.js',
+})
 
 let script = Script(/* js */ `
 var imageItemTemplate = document.querySelector('#imageList .image-item')
@@ -196,11 +573,11 @@ if (imageItemTemplate && !imageItemTemplate.classList.contains('image-item--temp
   imageItemTemplate.classList.add('image-item--template')
 }
 
-async function pickImage(event) {
+async function pickImage(event, selectedFiles) {
   try {
   let form = event.target.closest('form')
   let project_id = form.dataset.projectId
-  let files = await selectImage({
+  let files = selectedFiles || await selectImage({
     accept: '.jpg,.png,.webp,.heic,.gif',
     multiple: true,
   })
@@ -327,6 +704,18 @@ async function pickImage(event) {
   }
 }
 
+function openTakePhoto() {
+  let input = document.getElementById('takePhotoInput')
+  if (input) input.click()
+}
+
+function handleTakePhoto(input) {
+  let file = input.files && input.files[0]
+  input.value = ''
+  if (!file) return
+  pickImage({ target: input }, [file])
+}
+
 async function removeImage(button) {
   if (button.disabled) return
   button.disabled = true
@@ -395,6 +784,9 @@ function toggleLayout() {
 
 // initVirtualScroll() is now auto-called by the virtual-scroll plugin
 // after ion-content is upgraded (see client/virtual-scroll.ts)
+if (typeof initVideoUploadPage === 'function') {
+  initVideoUploadPage()
+}
 `)
 
 let page = (
@@ -414,6 +806,7 @@ let page = (
     {imagePlugin.node}
     {sweetAlertPlugin.node}
     {virtualScrollPlugin.node}
+    {videoUploadPlugin.node}
     {script}
   </>
 )
@@ -438,76 +831,269 @@ function Main(attrs: {}, context: DynamicContext) {
 
   return (
     <>
-      <div style="margin-bottom: 0.5rem; text-align: center">
-        Showing <span id="imageCount">{totalImages}</span> images
-        <ion-button
-          onclick="toggleLayout()"
-          size="small"
-          fill="clear"
-          style="margin-inline-start: 0.5rem"
+      <div class="mode-tabs" role="tablist" aria-label="Upload mode">
+        <button
+          type="button"
+          class="mode-tab active"
+          role="tab"
+          aria-selected="true"
+          data-mode="images"
+          onclick="switchUploadMode('images')"
         >
-          <ion-icon
-            name={layout === 'multi' ? 'grid' : 'list'}
-            slot="icon-only"
-          ></ion-icon>
-        </ion-button>
+          <ion-icon name="images-outline"></ion-icon>
+          Images
+        </button>
+        <button
+          type="button"
+          class="mode-tab"
+          role="tab"
+          aria-selected="false"
+          data-mode="video"
+          onclick="switchUploadMode('video')"
+        >
+          <ion-icon name="film-outline"></ion-icon>
+          Video
+        </button>
       </div>
-      <form style="text-align: center" data-project-id={project_id}>
-        <ion-button onclick="pickImage(event)" disabled={!user}>
-          <ion-icon name="cloud-upload" slot="start"></ion-icon> Upload Photos
-        </ion-button>
-        {!user ? (
-          <IonButton url="/login">
-            <ion-icon name="log-in-outline" slot="start"></ion-icon> Login
-          </IonButton>
-        ) : null}
-        {totalImages > 0 && user ? (
-          <div style="display: block; margin-top: 0.5rem">
+      <div id="uploadImagesPanel">
+        <div style="margin-bottom: 0.5rem; text-align: center">
+          Showing <span id="imageCount">{totalImages}</span> images
+          <ion-button
+            onclick="toggleLayout()"
+            size="small"
+            fill="clear"
+            style="margin-inline-start: 0.5rem"
+          >
+            <ion-icon
+              name={layout === 'multi' ? 'grid' : 'list'}
+              slot="icon-only"
+            ></ion-icon>
+          </ion-button>
+        </div>
+        <form style="text-align: center" data-project-id={project_id}>
+          <div class="image-upload-actions">
+            <ion-button onclick="pickImage(event)" disabled={!user}>
+              <ion-icon name="cloud-upload" slot="start"></ion-icon> Upload
+              Photos
+            </ion-button>
             <ion-button
-              color="danger"
+              type="button"
               fill="outline"
-              onclick="removeAllImages(event)"
+              onclick="openTakePhoto()"
+              disabled={!user}
             >
-              <ion-icon name="trash" slot="start"></ion-icon>
-              <Locale
-                en="Delete all images"
-                zh_hk="刪除全部圖片"
-                zh_cn="删除全部图片"
-              />
+              <ion-icon name="camera-outline" slot="start"></ion-icon> Take
+              Photo
             </ion-button>
           </div>
-        ) : null}
-        <div
-          id="uploadQueueStatus"
-          hidden
-          style="margin-top: 0.5rem; font-weight: 600;"
-        ></div>
-        <div id="uploadQueueSection" hidden>
-          <div style="font-size: 0.75rem; color: #666; margin-top: 0.5rem;">
-            <Locale en="Upload Queue" zh_hk="上傳佇列" zh_cn="上传队列" />
-          </div>
-          <div id="uploadQueueList"></div>
-        </div>
-        <div id="uploadedSection" hidden>
-          <div style="font-size: 0.75rem; color: #666; margin-top: 0.5rem;">
-            <Locale en="Newly Uploaded" zh_hk="新上傳" zh_cn="新上传" />
-          </div>
-          <div id="uploadedList"></div>
-        </div>
-        <div
-          id="imageList"
-          class={layout === 'single' ? 'single-column' : ''}
-          data-project-id={project_id}
-          data-layout={layout}
-          data-total={totalImages}
-        >
-          <ImageItem
-            image_url="https://picsum.photos/seed/1/200/300"
-            filename="filename.jpg"
-            user={user}
+          <input
+            id="takePhotoInput"
+            type="file"
+            accept="image/*"
+            capture="environment"
+            hidden
+            onchange="handleTakePhoto(this)"
           />
+          {!user ? (
+            <IonButton url="/login">
+              <ion-icon name="log-in-outline" slot="start"></ion-icon> Login
+            </IonButton>
+          ) : null}
+          {totalImages > 0 && user ? (
+            <div style="display: block; margin-top: 0.5rem">
+              <ion-button
+                color="danger"
+                fill="outline"
+                onclick="removeAllImages(event)"
+              >
+                <ion-icon name="trash" slot="start"></ion-icon>
+                <Locale
+                  en="Delete all images"
+                  zh_hk="刪除全部圖片"
+                  zh_cn="删除全部图片"
+                />
+              </ion-button>
+            </div>
+          ) : null}
+          <div
+            id="uploadQueueStatus"
+            hidden
+            style="margin-top: 0.5rem; font-weight: 600;"
+          ></div>
+          <div id="uploadQueueSection" hidden>
+            <div style="font-size: 0.75rem; color: #666; margin-top: 0.5rem;">
+              <Locale en="Upload Queue" zh_hk="上傳佇列" zh_cn="上传队列" />
+            </div>
+            <div id="uploadQueueList"></div>
+          </div>
+          <div id="uploadedSection" hidden>
+            <div style="font-size: 0.75rem; color: #666; margin-top: 0.5rem;">
+              <Locale en="Newly Uploaded" zh_hk="新上傳" zh_cn="新上传" />
+            </div>
+            <div id="uploadedList"></div>
+          </div>
+          <div
+            id="imageList"
+            class={layout === 'single' ? 'single-column' : ''}
+            data-project-id={project_id}
+            data-layout={layout}
+            data-total={totalImages}
+          >
+            <ImageItem
+              image_url="https://picsum.photos/seed/1/200/300"
+              filename="filename.jpg"
+              user={user}
+            />
+          </div>
+        </form>
+      </div>
+      <div
+        id="uploadVideoPanel"
+        class="video-panel"
+        data-project-id={project_id}
+        hidden
+      >
+        <div class="video-file-row">
+          <div class="video-file-buttons">
+            <label class="video-file-label" for="videoFileInput">
+              <ion-icon name="film-outline"></ion-icon>
+              <span>Choose Video</span>
+            </label>
+            <label
+              class="video-file-label video-file-label-secondary"
+              for="videoCaptureInput"
+            >
+              <ion-icon name="videocam-outline"></ion-icon>
+              <span>Record Video</span>
+            </label>
+          </div>
+          <input
+            id="videoFileInput"
+            type="file"
+            accept="video/*,.mp4,.m4v,.mov,.webm,.ogv,.mkv,.avi"
+          />
+          <input
+            id="videoCaptureInput"
+            type="file"
+            accept="video/*"
+            capture="environment"
+          />
+          <span id="videoFileName" class="video-file-name"></span>
         </div>
-      </form>
+        <div id="videoStatus" class="video-status" hidden></div>
+        <div id="videoWorkspace" hidden>
+          <div class="video-stage">
+            <video
+              id="videoPreview"
+              muted
+              playsinline
+              preload="metadata"
+              aria-hidden="true"
+            ></video>
+            <canvas id="videoCanvas" width="320" height="180"></canvas>
+          </div>
+          <div class="video-readout">
+            <span id="videoTime">0:00.000</span>
+            <span id="videoFrame" class="video-muted">
+              frame –
+            </span>
+            <span id="videoFps" class="video-muted">
+              fps –
+            </span>
+            <span id="videoMeta" class="video-muted"></span>
+          </div>
+          <div class="video-slider-wrap">
+            <input
+              id="videoSlider"
+              type="range"
+              min="0"
+              max="1000"
+              step="1"
+              value="0"
+              aria-label="Video position"
+            />
+            <div id="videoTicks" aria-label="Kept frames"></div>
+          </div>
+          <div class="video-controls">
+            <button type="button" class="video-btn" id="videoPrevBtn">
+              ‹ Prev
+            </button>
+            <button type="button" class="video-btn" id="videoPlayBtn">
+              Play
+            </button>
+            <button type="button" class="video-btn" id="videoNextBtn">
+              Next ›
+            </button>
+          </div>
+          <div class="video-sample-row">
+            <label class="video-field">
+              <span>Every (seconds)</span>
+              <input
+                id="videoIntervalInput"
+                type="number"
+                min="0.1"
+                step="0.1"
+                value="1"
+                inputmode="decimal"
+              />
+            </label>
+            <label class="video-field">
+              <span>Max frames</span>
+              <input
+                id="videoMaxFramesInput"
+                type="number"
+                min="1"
+                step="1"
+                value="20"
+                inputmode="numeric"
+              />
+            </label>
+            <button
+              type="button"
+              class="video-btn video-btn-primary"
+              id="videoMarkBtn"
+            >
+              Mark Frame
+            </button>
+            <button type="button" class="video-btn" id="videoExtractBtn">
+              Extract Frames
+            </button>
+            <button type="button" class="video-btn" id="videoCancelBtn" hidden>
+              Cancel
+            </button>
+          </div>
+          <div id="videoProgress" class="video-progress" hidden></div>
+          <div class="video-kept-header">
+            <span>
+              Kept Frames (<span id="videoKeptCount">0</span>)
+            </span>
+            <button
+              type="button"
+              class="video-btn video-btn-small"
+              id="videoClearBtn"
+              disabled
+            >
+              Clear Frames
+            </button>
+          </div>
+          <div id="videoFrameGrid" class="video-frame-grid"></div>
+          <div id="videoEmptyHint" class="video-empty-hint">
+            No frames kept yet. Use Mark Frame or Extract Frames.
+          </div>
+          <div class="video-import-row">
+            <button
+              type="button"
+              class="video-btn video-btn-primary"
+              id="videoUploadBtn"
+              disabled
+            >
+              Upload Kept Frames
+            </button>
+            <span id="videoUploadStatus" class="video-muted"></span>
+          </div>
+          <div id="videoUploadedList" class="video-uploaded-list"></div>
+        </div>
+      </div>
     </>
   )
 }
