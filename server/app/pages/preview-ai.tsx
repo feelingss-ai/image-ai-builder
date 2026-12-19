@@ -41,10 +41,40 @@ let sweetAlertPlugin = loadClientPlugin({
 })
 
 let style = Style(/* css */ `
+#PreviewAI .preview-labels {
+  position: absolute;
+  right: 0;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.5rem;
+  max-width: 40%;
+  min-width: 0;
+  box-sizing: border-box;
+}
 #PreviewAI .label-container {
   background-color: #fff9;
   padding: 0.25rem;
   border-radius: 0.25rem;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+#PreviewAI .label-container--child {
+  margin-inline-start: min(
+    calc(0.5rem + var(--label-depth, 1) * 0.75rem),
+    2.5rem
+  );
+  padding-inline-start: 0.5rem;
+  border-inline-start: 0.1875rem solid #2563eb;
+}
+#PreviewAI .class-label {
+  min-width: 0;
+  max-width: 100%;
+  line-height: 1.35;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 #PreviewAI .label-container--disabled {
   opacity: 0.45;
@@ -54,6 +84,7 @@ let style = Style(/* css */ `
 }
 #PreviewAI .label-container progress {
   width: 5rem;
+  max-width: 100%;
 }
 #PreviewAI #webcamOutput[data-mode='camera'] #webcamCanvas {
   display: none;
@@ -558,7 +589,7 @@ function Main(attrs: {}, context: DynamicContext) {
   let canEdit = canEditProject(user, project)
   let project_id = project.id!
   let labels = filter(proxy.label, { project_id })
-  let sortedLabels = orderLabelsByHierarchy(labels).map(({ label }) => label)
+  let orderedLabels = orderLabelsByHierarchy(labels)
   return (
     <>
       {canEdit ? null : <ReadOnlyPreviewNotice />}
@@ -623,11 +654,16 @@ function Main(attrs: {}, context: DynamicContext) {
           <img width="100%" height="100%" style="object-fit: contain;" />
         </div>
         {/* labels - same project-scoped list as modelInfos so progress ids match */}
-        <div style="position: absolute; right: 0; top: 0; display: flex; flex-direction: column; gap: 0.5rem; max-width: 40%;">
-          {mapArray(sortedLabels, label => (
+        <div class="preview-labels">
+          {mapArray(orderedLabels, ({ label, depth }) => (
             <div
               id={'label-row-' + label.id}
-              class="label-container"
+              class={
+                depth > 0
+                  ? 'label-container label-container--child'
+                  : 'label-container'
+              }
+              style={depth > 0 ? `--label-depth: ${depth}` : undefined}
               aria-disabled="false"
             >
               <div class="class-label">{label.title}</div>
