@@ -165,3 +165,9 @@ Changed `server/app/pages/annotate-image.tsx` `pageTitle` from Annotate Image to
 Type: event
 
 In commit `e7ef5bc`, changed `pageTitle` in `server/app/pages/annotate-image.tsx` from `Mark Images` to `Label Images` (localized strings kept as zh-HK `標記圖片`, zh-CN `标记图片`; route `/annotate-image` and IDs unchanged). Verified 390px iframe at `/annotate-image?project=2`: document/header title `Label Images - dog pose`, back button right 40.9 vs title content left 48 (no overlap), not ellipsized, no horizontal overflow; prettier and build:server passed.
+
+## [2026-12-19 10:34] #30 — Private dataset view and 403/404 status on public dataset URL
+
+Type: event
+
+In commit `ccdb4f6` (branch `private-dataset-view`, worktree `/home/beenotung/workspace/local/private-dataset-view`, preview on `:8106`), fixed `/dataset` detail page in `server/app/pages/public-dataset.tsx`: private member/owner preview now shows localized `Private Dataset` heading (zh-HK `私人數據集`, zh-CN `私有数据集`), lock badge `Private`/`私人`/`私有`, and note `Private preview — only members can view this dataset.` (zh-HK `私人預覽 — 只有成員可以查看此數據集。`, zh-CN `私有预览 — 只有成员可以查看此数据集。`), keeping Download available to members. Guest/non-member on a private project now gets 403 Forbidden with `This dataset is private. Log in or contact the owner if you have access.` notice plus localized Login (guests only) and Browse Public Datasets links; missing project id returns 404 Dataset Not Found. Success branch explicitly resets `status: 200` because `matchRoute()` mutates the shared route object. Verified on `:8106`: alice member preview shows heading/badge/note and 23 loaded images, guest private 403 with private notice, public project 3 200 Public Dataset, missing 404; prettier and build:server passed. Screenshots in `~/agent/sessions/2026-12-19-private-dataset-view/`.
