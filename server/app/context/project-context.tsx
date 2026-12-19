@@ -2,6 +2,7 @@ import { filter, find } from 'better-sqlite3-proxy'
 import { db } from '../../../db/db.js'
 import { Label, Project, User, proxy } from '../../../db/proxy.js'
 import { DynamicContext } from '../context.js'
+import { orderLabelsByHierarchy } from '../label-order.js'
 
 // Roles are stored on project_member.role. 'owner' is never stored - it is
 // derived from project.creator_id. Members created before roles existed have
@@ -125,12 +126,18 @@ export function getContextProject(context: DynamicContext): Project | null {
 
 export let select_project_label = db.prepare<
   { project_id: number },
-  { id: number; title: string; dependency_id: null | number }
+  {
+    id: number
+    title: string
+    dependency_id: null | number
+    display_order: null | number
+  }
 >(/* sql */ `
 select
   id
 , title
 , dependency_id
+, display_order
 from label
 where project_id = :project_id
 order by display_order asc
@@ -143,7 +150,9 @@ export function getContextLabel(context: DynamicContext): Label | null {
   if (!project_id) return null
 
   let label_id =
-    +params.get('label')! || select_project_label.get({ project_id })?.id
+    +params.get('label')! ||
+    orderLabelsByHierarchy(select_project_label.all({ project_id }))[0]?.label
+      .id
   if (!label_id) return null
 
   let label = proxy.label[label_id]

@@ -24,6 +24,7 @@ import {
   getContextProject,
 } from '../context/project-context.js'
 import { getLabelAnswerStats } from '../context/project-stats.js'
+import { OrderedLabel, orderLabelsByHierarchy } from '../label-order.js'
 import { NoProjectMessage } from '../components/no-project-message.js'
 import { NoAccessMessage } from '../components/no-access-message.js'
 import { StatsChart, statsChartStyle } from '../components/stats-chart.js'
@@ -40,6 +41,10 @@ let style = Style(/* css */ `
 }
 .stats-item {
   margin-bottom: 1.5rem;
+}
+.stats-item--child {
+  margin-inline-start: calc(1.25rem * var(--label-depth, 1));
+  border-inline-start: 0.1875rem solid var(--ion-color-primary, #3880ff);
 }
 .stats-label {
   font-size: 1.5rem;
@@ -79,6 +84,9 @@ ${statsChartStyle}
 .stats-box-table th.stats-box-table--label,
 .stats-box-table td.stats-box-table--label {
   text-align: left;
+}
+.stats-box-table td.stats-box-table--label-child {
+  padding-inline-start: calc(0.75rem + var(--label-depth, 1) * 1.25rem);
 }
 .stats-box-table tbody tr:nth-child(even) {
   background-color: var(--ion-color-light-shade, #eff0f2);
@@ -264,9 +272,7 @@ function Main(attrs: {}, context: DynamicContext) {
     }
     boxDistribution[label_id] = counts
   }
-  let sortedLabels = [...projectLabels].sort(
-    (a, b) => (a.display_order ?? 999999) - (b.display_order ?? 999999),
-  )
+  let sortedLabels = orderLabelsByHierarchy(projectLabels)
 
   return (
     <>
@@ -294,11 +300,14 @@ function Main(attrs: {}, context: DynamicContext) {
           </div>
         </div>
       </div>
-      {mapArray(sortedLabels, label => {
+      {mapArray(sortedLabels, ({ label, depth }) => {
         let label_id = label.id!
         let { yes, no, unknown } = labels[label_id]
         return (
-          <ion-card class="stats-item">
+          <ion-card
+            class={depth > 0 ? 'stats-item stats-item--child' : 'stats-item'}
+            style={`--label-depth: ${depth}`}
+          >
             <ion-card-content>
               <div class="stats-label">
                 <span>{label.title}</span>
@@ -351,7 +360,7 @@ function Main(attrs: {}, context: DynamicContext) {
 }
 
 function BoxStatsTable(attrs: {
-  labels: Label[]
+  labels: OrderedLabel<Label>[]
   distribution: { [label_id: number]: { [box_count: number]: number } }
   maxBoxCount: number
 }) {
@@ -380,7 +389,7 @@ function BoxStatsTable(attrs: {
           </tr>
         </thead>
         <tbody>
-          {mapArray(labels, label => {
+          {mapArray(labels, ({ label, depth }) => {
             let label_id = label.id!
             let counts = distribution[label_id] || {}
             // total boxes = sum of (box_count * image_count), box_count 0 contributes nothing
@@ -390,7 +399,16 @@ function BoxStatsTable(attrs: {
             )
             return (
               <tr>
-                <td class="stats-box-table--label">{label.title}</td>
+                <td
+                  class={
+                    depth > 0
+                      ? 'stats-box-table--label stats-box-table--label-child'
+                      : 'stats-box-table--label'
+                  }
+                  style={depth > 0 ? `--label-depth: ${depth}` : ''}
+                >
+                  {label.title}
+                </td>
                 {mapArray(boxCounts, boxCount => (
                   <td>{counts[boxCount] || 0}</td>
                 ))}

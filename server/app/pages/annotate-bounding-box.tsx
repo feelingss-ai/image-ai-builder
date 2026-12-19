@@ -35,6 +35,10 @@ import { NoProjectMessage } from '../components/no-project-message.js'
 import { NoAccessMessage } from '../components/no-access-message.js'
 import { ReadOnlyNotice } from '../components/read-only-notice.js'
 import { filter } from 'better-sqlite3-proxy'
+import {
+  getLabelTreePrefixMap,
+  orderLabelsByHierarchy,
+} from '../label-order.js'
 
 let dragUIPlugin = loadClientPlugin({
   entryFile: 'dist/client/drag-ui.js',
@@ -2045,15 +2049,14 @@ function Main(
 
   // Get labels for this project only
   let labels = filter(proxy.label, { project_id })
-  let sortedLabels = [...labels].sort(
-    (a, b) => (a.display_order ?? 999999) - (b.display_order ?? 999999),
-  )
+  let sortedLabels = orderLabelsByHierarchy(labels)
 
   // Use label_id from URL if provided (e.g. from review page), else default to first label
   let url_label_id = attrs.label_id ? +attrs.label_id : null
   let label_id =
-    (url_label_id && sortedLabels.find(l => l.id === url_label_id)?.id) ||
-    sortedLabels[0]?.id ||
+    (url_label_id &&
+      sortedLabels.find(({ label }) => label.id === url_label_id)?.label.id) ||
+    sortedLabels[0]?.label.id ||
     1
   // If image_id is provided (from review page), load that specific image ("cut in line");
   // otherwise get the next unconfirmed image from the normal annotation queue
@@ -2092,7 +2095,7 @@ function Main(
             )}
             id="label_select"
           >
-            {mapArray(sortedLabels, label => {
+            {mapArray(sortedLabels, ({ label, treePrefix }) => {
               let label_images = count_label_images.get({
                 label_id: label.id!,
                 project_id: project_id,
@@ -2104,7 +2107,7 @@ function Main(
               })
               return (
                 <ion-select-option value={label.id}>
-                  {label.title} ({confirmed_images}/{label_images})
+                  {treePrefix + label.title} ({confirmed_images}/{label_images})
                 </ion-select-option>
               )
             })}
@@ -3323,10 +3326,13 @@ function UndoBoundingBoxSubmission(attrs: {}, context: WsContext) {
     })
     let label = proxy.label[input.label_id]
     if (label) {
+      let prefixById = getLabelTreePrefixMap(
+        filter(proxy.label, { project_id: input.project_id }),
+      )
       context.ws.send([
         'update-text',
         `#label_select ion-select-option[value="${input.label_id}"]`,
-        `${label.title} (${confirmed}/${total})`,
+        `${prefixById.get(input.label_id) ?? ''}${label.title} (${confirmed}/${total})`,
       ])
     }
     context.ws.send([

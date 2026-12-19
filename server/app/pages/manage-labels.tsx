@@ -34,6 +34,7 @@ import { EarlyTerminate } from '../../exception.js'
 import { nodeToVNode } from '../jsx/vnode.js'
 import { NoProjectMessage } from '../components/no-project-message.js'
 import { loadClientPlugin } from '../../client-plugin.js'
+import { orderLabelsByHierarchy } from '../label-order.js'
 
 let pageTitle = <Locale en="Manage Labels" zh_hk="管理標籤" zh_cn="管理标签" />
 let addPageTitle = <Locale en="Add Label" zh_hk="添加標籤" zh_cn="添加标签" />
@@ -180,9 +181,7 @@ function Main(attrs: {}, context: DynamicContext) {
 
   // Get labels for this project (use proxy filter for DB query, not array loop)
   let labels = filter(proxy.label, { project_id })
-  let sortedLabels = [...labels].sort(
-    (a, b) => (a.display_order ?? 999999) - (b.display_order ?? 999999),
-  )
+  let sortedLabels = orderLabelsByHierarchy(labels).map(({ label }) => label)
 
   // Tree view: parents (no dependency_id) in display order, each followed by
   // its own children (also in display order). Children of a collapsed parent
@@ -382,11 +381,9 @@ function AddPage(attrs: {}, context: DynamicContext) {
   if (!canEditProject(user, project)) return <ReadOnlyNotice />
   let project_id = project.id!
 
-  // Get existing labels for parent selection (use proxy filter for DB query), sorted by display_order
+  // Get existing labels for parent selection (use proxy filter for DB query), ordered as a tree
   let labels = filter(proxy.label, { project_id })
-  let sortedLabelsForSelect = [...labels].sort(
-    (a, b) => (a.display_order ?? 999999) - (b.display_order ?? 999999),
-  )
+  let sortedLabelsForSelect = orderLabelsByHierarchy(labels)
 
   // keypoint templates of this project for the template dropdown
   let templates = filter(proxy.keypoint_template, { project_id })
@@ -433,9 +430,9 @@ function AddPage(attrs: {}, context: DynamicContext) {
                 interface="popover"
               >
                 <ion-select-option value="">No parent</ion-select-option>
-                {mapArray(sortedLabelsForSelect, label => (
+                {mapArray(sortedLabelsForSelect, ({ label, treePrefix }) => (
                   <ion-select-option value={label.id}>
-                    {label.title}
+                    {treePrefix + label.title}
                   </ion-select-option>
                 ))}
               </ion-select>
@@ -527,12 +524,10 @@ function EditPage(attrs: {}, context: DynamicContext) {
     return <Redirect href={fallbackUrl} />
   }
 
-  // Other labels in project for dependency dropdown, excluding self (proxy filter then exclude current), sorted by display_order
+  // Other labels in project for dependency dropdown, excluding self (proxy filter then exclude current), ordered as a tree
   let allProjectLabels = filter(proxy.label, { project_id })
   let labels = allProjectLabels.filter(l => l.id !== label_id)
-  let sortedLabelsForEdit = [...labels].sort(
-    (a, b) => (a.display_order ?? 999999) - (b.display_order ?? 999999),
-  )
+  let sortedLabelsForEdit = orderLabelsByHierarchy(labels)
 
   // keypoint templates of this project for the template dropdown
   let templates = filter(proxy.keypoint_template, { project_id })
@@ -586,8 +581,10 @@ function EditPage(attrs: {}, context: DynamicContext) {
                 value={label.dependency_id ?? ''}
               >
                 <ion-select-option value="">No parent</ion-select-option>
-                {mapArray(sortedLabelsForEdit, l => (
-                  <ion-select-option value={l.id}>{l.title}</ion-select-option>
+                {mapArray(sortedLabelsForEdit, ({ label: l, treePrefix }) => (
+                  <ion-select-option value={l.id}>
+                    {treePrefix + l.title}
+                  </ion-select-option>
                 ))}
               </ion-select>
             </ion-item>

@@ -32,6 +32,10 @@ import {
   getProjectConflictMap,
   select_project_label,
 } from '../context/project-context.js'
+import {
+  getLabelTreePrefixMap,
+  orderLabelsByHierarchy,
+} from '../label-order.js'
 import { NoProjectMessage } from '../components/no-project-message.js'
 import { NoAccessMessage } from '../components/no-access-message.js'
 import { ReadOnlyNotice } from '../components/read-only-notice.js'
@@ -651,6 +655,7 @@ function Main(attrs: {}, context: DynamicContext) {
       project_id: project_id,
     })
   let labels = select_project_label.all({ project_id })
+  let orderedLabels = orderLabelsByHierarchy(labels)
   let conflictMap = getProjectConflictMap(project_id)
 
   return (
@@ -668,7 +673,7 @@ function Main(attrs: {}, context: DynamicContext) {
             )}
             id="label_select"
           >
-            {mapArray(labels, label => {
+            {mapArray(orderedLabels, ({ label, treePrefix }) => {
               let annotated_images = count_annotated_images.get({
                 label_id: label.id!,
                 project_id: project_id,
@@ -681,7 +686,8 @@ function Main(attrs: {}, context: DynamicContext) {
               })
               return (
                 <ion-select-option value={label.id}>
-                  {label.title} ({annotated_images}/{eligible_images})
+                  {treePrefix + label.title} ({annotated_images}/
+                  {eligible_images})
                 </ion-select-option>
               )
             })}
@@ -1094,7 +1100,9 @@ function UndoAnnotation(attrs: {}, context: WsContext) {
       project_id,
     })
     // Construct new text for the label select option
-    let newText = `${label.title} (${new_count}/${eligible_images})`
+    let allLabels = select_project_label.all({ project_id })
+    let prefixById = getLabelTreePrefixMap(allLabels)
+    let newText = `${prefixById.get(label_id) ?? ''}${label.title} (${new_count}/${eligible_images})`
     // Update the select option text via WebSocket
     context.ws.send([
       'update-text',
@@ -1104,7 +1112,6 @@ function UndoAnnotation(attrs: {}, context: WsContext) {
     // Refresh every other label's count: undoing a parent's yes shrinks its
     // children's eligible totals, and undoing a conflict's answer changes the
     // other side's annotated count — a full refresh keeps all options correct.
-    let allLabels = select_project_label.all({ project_id })
     for (let other of allLabels) {
       if (other.id === label_id) continue
       let otherLabel = proxy.label[other.id!]
@@ -1121,7 +1128,7 @@ function UndoAnnotation(attrs: {}, context: WsContext) {
       context.ws.send([
         'update-text',
         `#label_select ion-select-option[value="${other.id}"]`,
-        `${otherLabel.title} (${otherCount}/${otherEligible})`,
+        `${prefixById.get(other.id!) ?? ''}${otherLabel.title} (${otherCount}/${otherEligible})`,
       ])
     }
     // Trigger UI refresh for the ion-select component
@@ -1292,7 +1299,9 @@ function SubmitAnnotation(attrs: {}, context: WsContext) {
       project_id: project_id!,
     })
     // Construct new text for the label select option
-    let newText = `${label.title} (${new_count}/${eligible_images})`
+    let allLabels = select_project_label.all({ project_id: project_id! })
+    let prefixById = getLabelTreePrefixMap(allLabels)
+    let newText = `${prefixById.get(input.label) ?? ''}${label.title} (${new_count}/${eligible_images})`
     // Update the select option text via WebSocket
     context.ws.send([
       'update-text',
@@ -1303,7 +1312,6 @@ function SubmitAnnotation(attrs: {}, context: WsContext) {
     // parent-yes cascade both change OTHER labels' annotated counts and
     // eligible totals (e.g. marking a parent yes grows its children's
     // denominators), so a full refresh keeps all options consistent.
-    let allLabels = select_project_label.all({ project_id })
     for (let other of allLabels) {
       if (other.id === input.label) continue
       let otherLabel = proxy.label[other.id!]
@@ -1320,7 +1328,7 @@ function SubmitAnnotation(attrs: {}, context: WsContext) {
       context.ws.send([
         'update-text',
         `#label_select ion-select-option[value="${other.id}"]`,
-        `${otherLabel.title} (${otherCount}/${otherEligible})`,
+        `${prefixById.get(other.id!) ?? ''}${otherLabel.title} (${otherCount}/${otherEligible})`,
       ])
     }
     // Trigger UI refresh for the ion-select component
