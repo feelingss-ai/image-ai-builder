@@ -165,3 +165,9 @@ Changed `server/app/pages/annotate-image.tsx` `pageTitle` from Annotate Image to
 Type: event
 
 In commit `e7ef5bc`, changed `pageTitle` in `server/app/pages/annotate-image.tsx` from `Mark Images` to `Label Images` (localized strings kept as zh-HK `標記圖片`, zh-CN `标记图片`; route `/annotate-image` and IDs unchanged). Verified 390px iframe at `/annotate-image?project=2`: document/header title `Label Images - dog pose`, back button right 40.9 vs title content left 48 (no overlap), not ellipsized, no horizontal overflow; prettier and build:server passed.
+
+## [2026-12-19 10:32] #29 — Public read-only classifier model preview
+
+Type: event
+
+In commit `4d71e33` on branch `public-model-preview`, `/dataset` (public-dataset.tsx) shows a localized Try AI Model CTA to `/preview-ai?project=<id>` when any `saved_models/project-{id}/best/label-{labelId}/model.json` exists (`server/app/model-availability.ts`), while keeping the Download button; `/preview-ai` now allows anyone with `canViewProject` (guests of public projects included) and shows a localized read-only preview notice for non-editors (private guests still get the login prompt; logged-in non-members get no-access). `/saved_models` is already served unauthenticated by express.static; preview is pure client TFJS with no edit/ajax gate. Verified on isolated preview :8104 (DB copy, project 25 set public, stand-in classifier model copied for labels 10-12 + bob test user): guest dataset CTA href `/preview-ai?project=25`, model loaded and sample image produced predictions 45/45/45 with 0 console errors; bob (non-member) sees CTA/preview; private project 2 blocked for guest (login prompt) and bob (no access); public project 3 without model has no CTA; en/zh-HK/zh-CN strings verified. Screenshots in `~/agent/sessions/2026-12-19-public-model-preview/`.
