@@ -1057,44 +1057,7 @@ function notifyUploadDrop(message, icon) {
   }
 }
 
-function handleImageDrop(fileList) {
-  var form = document.querySelector('#uploadImagesPanel form')
-  if (!form) return
-  var files = Array.prototype.slice.call(fileList || [])
-  if (files.length === 0) return
-  var imageFiles = []
-  var rejectedNames = []
-  for (var i = 0; i < files.length; i++) {
-    if (isDroppedImageFile(files[i])) {
-      imageFiles.push(files[i])
-    } else {
-      rejectedNames.push(files[i].name || 'file')
-    }
-  }
-  if (rejectedNames.length > 0) {
-    notifyUploadDrop('Not an image file: ' + rejectedNames.join(', '), 'error')
-  }
-  if (imageFiles.length === 0) return
-  pickImage({ target: form }, imageFiles)
-}
-
-function handleVideoDrop(fileList) {
-  var files = Array.prototype.slice.call(fileList || [])
-  if (files.length === 0) return
-  var videoFile = null
-  for (var i = 0; i < files.length; i++) {
-    if (isDroppedVideoFile(files[i])) {
-      videoFile = files[i]
-      break
-    }
-  }
-  if (!videoFile) {
-    var names = files.map(function(file) { return file.name || 'file' }).join(', ')
-    var message = 'Not a video file: ' + names
-    showVideoDropError(message)
-    notifyUploadDrop(message, 'error')
-    return
-  }
+function loadDroppedVideo(videoFile) {
   var input = document.getElementById('videoFileInput')
   if (!input) return
   var transfer = new DataTransfer()
@@ -1103,12 +1066,62 @@ function handleVideoDrop(fileList) {
   input.dispatchEvent(new Event('change', { bubbles: true }))
 }
 
+function handleUploadDrop(fileList) {
+  var files = Array.prototype.slice.call(fileList || [])
+  if (files.length === 0) return
+  var imageFiles = []
+  var videoFiles = []
+  var invalidNames = []
+  for (var i = 0; i < files.length; i++) {
+    if (isDroppedImageFile(files[i])) {
+      imageFiles.push(files[i])
+    } else if (isDroppedVideoFile(files[i])) {
+      videoFiles.push(files[i])
+    } else {
+      invalidNames.push(files[i].name || 'file')
+    }
+  }
+  if (invalidNames.length > 0) {
+    var message = 'Not an image or video file: ' + invalidNames.join(', ')
+    var videoPanel = document.getElementById('uploadVideoPanel')
+    if (videoPanel && !videoPanel.hidden) {
+      showVideoDropError(message)
+    }
+    notifyUploadDrop(message, 'error')
+  }
+  if (imageFiles.length === 0 && videoFiles.length === 0) return
+  if (imageFiles.length > 0) {
+    var form = document.querySelector('#uploadImagesPanel form')
+    if (form) {
+      if (typeof switchUploadMode === 'function') switchUploadMode('images')
+      pickImage({ target: form }, imageFiles)
+    }
+  }
+  if (videoFiles.length > 0) {
+    if (typeof switchUploadMode === 'function') switchUploadMode('video')
+    loadDroppedVideo(videoFiles[0])
+  }
+}
+
 function showVideoDropError(message) {
   var status = document.getElementById('videoStatus')
   if (!status) return
   status.hidden = false
   status.textContent = message
   status.classList.add('error')
+}
+
+function hideUploadDropOverlays() {
+  var overlayIds = ['imageDropOverlay', 'videoDropOverlay']
+  for (var i = 0; i < overlayIds.length; i++) {
+    var overlay = document.getElementById(overlayIds[i])
+    if (overlay) overlay.classList.remove('visible')
+  }
+  var panelIds = ['uploadImagesPanel', 'uploadVideoPanel']
+  for (var j = 0; j < panelIds.length; j++) {
+    var panel = document.getElementById(panelIds[j])
+    if (panel) panel.classList.remove('drag-over')
+  }
 }
 
 function bindUploadDropZone(options) {
@@ -1157,18 +1170,22 @@ window.addEventListener('dragover', function(event) {
 })
 window.addEventListener('drop', function(event) {
   if (!hasDroppedFiles(event)) return
+  var handledByPanel = event.defaultPrevented
   event.preventDefault()
+  if (handledByPanel) return
+  hideUploadDropOverlays()
+  handleUploadDrop(event.dataTransfer ? event.dataTransfer.files : null)
 })
 
 bindUploadDropZone({
   panelId: 'uploadImagesPanel',
   overlayId: 'imageDropOverlay',
-  onDrop: handleImageDrop,
+  onDrop: handleUploadDrop,
 })
 bindUploadDropZone({
   panelId: 'uploadVideoPanel',
   overlayId: 'videoDropOverlay',
-  onDrop: handleVideoDrop,
+  onDrop: handleUploadDrop,
 })
 
 // initVirtualScroll() is now auto-called by the virtual-scroll plugin
@@ -1195,13 +1212,13 @@ let page = (
     <div id="imageDropOverlay" class="upload-drop-overlay" aria-hidden="true">
       <div class="upload-drop-overlay-card">
         <ion-icon name="cloud-upload-outline"></ion-icon>
-        <span>Drop images here</span>
+        <span>Drop images or video here</span>
       </div>
     </div>
     <div id="videoDropOverlay" class="upload-drop-overlay" aria-hidden="true">
       <div class="upload-drop-overlay-card">
-        <ion-icon name="film-outline"></ion-icon>
-        <span>Drop a video here</span>
+        <ion-icon name="cloud-upload-outline"></ion-icon>
+        <span>Drop images or video here</span>
       </div>
     </div>
     {imagePlugin.node}
