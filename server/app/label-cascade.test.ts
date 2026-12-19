@@ -1,5 +1,5 @@
 import { expect } from 'chai'
-import { planBatchLabelAnswers } from './label-cascade.js'
+import { planBatchLabelAnswers, planLabelAnswer } from './label-cascade.js'
 
 let labels = [
   { id: 10, dependency_id: 9004 },
@@ -71,5 +71,63 @@ describe('planBatchLabelAnswers', () => {
         requests: [{ label_id: 999, answer: 1 }],
       }),
     ).to.throw('label not found')
+  })
+
+  it('marks the full ancestor chain Yes for a nested child Yes', () => {
+    let planned = planBatchLabelAnswers({
+      labels: [
+        { id: 1, dependency_id: null },
+        { id: 2, dependency_id: 1 },
+        { id: 3, dependency_id: 2 },
+      ],
+      conflictMap: {},
+      requests: [{ label_id: 3, answer: 1 }],
+    })
+    expect(
+      Object.fromEntries(planned.map(x => [x.label_id, x.answer])),
+    ).to.deep.equal({ 1: 1, 2: 1, 3: 1 })
+  })
+
+  it('marks an ancestor conflict No when a child Yes cascades up', () => {
+    let planned = planBatchLabelAnswers({
+      labels: [
+        { id: 1, dependency_id: null },
+        { id: 2, dependency_id: null },
+        { id: 3, dependency_id: 1 },
+      ],
+      conflictMap: { 1: [2], 2: [1] },
+      requests: [{ label_id: 3, answer: 1 }],
+    })
+    expect(
+      Object.fromEntries(planned.map(x => [x.label_id, x.answer])),
+    ).to.deep.equal({ 1: 1, 2: 0, 3: 1 })
+  })
+
+  it('skips a child request whose parent was forced No by a conflict', () => {
+    let planned = planBatchLabelAnswers({
+      labels: [
+        { id: 1, dependency_id: null },
+        { id: 2, dependency_id: null },
+        { id: 3, dependency_id: 2 },
+      ],
+      conflictMap: { 1: [2], 2: [1] },
+      requests: [
+        { label_id: 1, answer: 1 },
+        { label_id: 3, answer: 1 },
+      ],
+    })
+    expect(
+      Object.fromEntries(planned.map(x => [x.label_id, x.answer])),
+    ).to.deep.equal({ 1: 1, 2: 0 })
+  })
+
+  it('does not cascade a No answer up to its parent', () => {
+    let planned = planLabelAnswer({
+      labels,
+      conflictMap,
+      label_id: 10,
+      answer: 0,
+    })
+    expect(planned).to.deep.equal([{ label_id: 10, answer: 0 }])
   })
 })

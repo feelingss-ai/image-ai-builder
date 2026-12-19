@@ -39,6 +39,7 @@ import {
   getLabelTreePrefixMap,
   orderLabelsByHierarchy,
 } from '../label-order.js'
+import { applyImageLabelAnswer } from '../image-label-answer.js'
 
 let dragUIPlugin = loadClientPlugin({
   entryFile: 'dist/client/drag-ui.js',
@@ -1854,32 +1855,6 @@ let delete_bounding_box = db.prepare<
     AND label_id = :label_id
 `)
 
-let check_image_label = db.prepare<
-  {
-    image_id: number
-    user_id: number
-    label_id: number
-  },
-  { id: number } | null
->(/* sql */ `
-  SELECT id FROM image_label 
-  WHERE image_id = :image_id AND user_id = :user_id AND label_id = :label_id
-  LIMIT 1
-`)
-
-let ensure_image_label = db.prepare<
-  {
-    image_id: number
-    user_id: number
-    label_id: number
-  },
-  { id: number }
->(/* sql */ `
-  INSERT INTO image_label (image_id, user_id, label_id, answer)
-  VALUES (:image_id, :user_id, :label_id, 1)
-  RETURNING id
-`)
-
 // Get only the current user's bounding boxes for an image+label
 // (used in annotate page so users only edit their own boxes)
 let get_my_bounding_boxes = db.prepare<
@@ -2674,30 +2649,6 @@ function AddBoundingBox(attrs: {}, context: WsContext) {
       proxy.user.filter(u => !u || u.id === undefined).length,
     )
 
-    // Check if image_label record exists, create if not
-    let existing_image_label = check_image_label.get({
-      image_id: input.image_id,
-      user_id: user_id,
-      label_id: input.label_id,
-    })
-
-    if (!existing_image_label) {
-      // Create new image_label record
-      let image_label_result = ensure_image_label.get({
-        image_id: input.image_id,
-        user_id: user_id,
-        label_id: input.label_id,
-      })
-
-      if (!image_label_result) {
-        throws({
-          en: 'Failed to create image label record',
-          zh_hk: '創建圖片標籤記錄失敗',
-          zh_cn: '创建图片标签记录失败',
-        })
-      }
-    }
-
     // Verify that the label exists
     let label = proxy.label[input.label_id]
     if (!label) {
@@ -2746,6 +2697,17 @@ function AddBoundingBox(attrs: {}, context: WsContext) {
         zh_cn: '找不到用户',
       })
     }
+
+    // Drawing a box marks the label Yes, which also marks ancestor labels
+    // Yes and conflicting labels No.
+    applyImageLabelAnswer({
+      image_id: input.image_id,
+      label_id: input.label_id,
+      answer: 1,
+      user_id,
+      project_id: image.project_id!,
+    })
+
     // Insert bounding box into database
     let result = insert_bounding_box.get({
       image_id: input.image_id,

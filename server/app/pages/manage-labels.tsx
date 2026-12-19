@@ -35,6 +35,7 @@ import { nodeToVNode } from '../jsx/vnode.js'
 import { NoProjectMessage } from '../components/no-project-message.js'
 import { loadClientPlugin } from '../../client-plugin.js'
 import { orderLabelsByHierarchy } from '../label-order.js'
+import { syncParentLabelAnswers } from '../image-label-answer.js'
 
 let pageTitle = <Locale en="Manage Labels" zh_hk="管理標籤" zh_cn="管理标签" />
 let addPageTitle = <Locale en="Add Label" zh_hk="添加標籤" zh_cn="添加标签" />
@@ -142,6 +143,30 @@ function moveLabel(label_id, project_id, direction) {
 function toggleChildren(label_id, project_id, collapsed) {
   emit('/manage-labels/toggle-children', { label_id: label_id, project_id: project_id, collapsed: collapsed });
 }
+
+async function syncParentAnswers(event, project_id) {
+  var target = event && event.target ? event.target : null;
+  var button = target && target.closest ? target.closest('#sync-parent-answers-button') : null;
+  var title = button && button.dataset.confirmTitle ? button.dataset.confirmTitle : 'Auto mark parent labels as Yes?';
+  var text = button && button.dataset.confirmText ? button.dataset.confirmText : '';
+  var confirmText = button && button.dataset.confirmOk ? button.dataset.confirmOk : 'Confirm';
+  var cancelText = button && button.dataset.confirmCancel ? button.dataset.confirmCancel : 'Cancel';
+  var confirmed = false;
+  if (typeof showConfirm === 'function') {
+    confirmed = await showConfirm({
+      title: title,
+      text: text,
+      icon: 'question',
+      confirmButtonText: confirmText,
+      cancelButtonText: cancelText,
+    });
+  } else {
+    confirmed = confirm(title + (text ? '\\n' + text : ''));
+  }
+  if (!confirmed) return;
+  if (button) button.disabled = true;
+  emit('/manage-labels/sync-parent-answers', { project_id: project_id });
+}
 `)
 
 let page = (
@@ -196,6 +221,9 @@ function Main(attrs: {}, context: DynamicContext) {
   }
   // pairwise + mutually-exclusive-group conflicts, for the list hints
   let conflictMap = getProjectConflictMap(project_id)
+  let parentCount = parents.filter(
+    parent => (childrenByParent.get(parent.id!) || []).length > 0,
+  ).length
 
   return (
     <>
@@ -209,6 +237,58 @@ function Main(attrs: {}, context: DynamicContext) {
           <Locale en="Add Label" zh_hk="添加標籤" zh_cn="添加标签" />
         </Link>
       </div>
+
+      {parentCount > 0 && (
+        <div class="sync-parent-section" style="margin-bottom: 2rem">
+          <ion-button
+            id="sync-parent-answers-button"
+            type="button"
+            color="secondary"
+            expand="block"
+            data-confirm-title={Locale(
+              {
+                en: 'Auto mark parent labels as Yes?',
+                zh_hk: '自動將父標籤標記為「是」？',
+                zh_cn: '自动将父标签标记为“是”？',
+              },
+              context,
+            )}
+            data-confirm-text={Locale(
+              {
+                en: 'For every image where any child label is Yes, its parent label will be marked Yes. Existing parent answers are not changed to No.',
+                zh_hk:
+                  '對於任何子標籤標記為「是」的圖片，其父標籤將被標記為「是」。現有的父標籤答案不會被改為「否」。',
+                zh_cn:
+                  '对于任何子标签标记为“是”的图片，其父标签将被标记为“是”。现有的父标签答案不会被改为“否”。',
+              },
+              context,
+            )}
+            data-confirm-ok={Locale(
+              { en: 'Mark Yes', zh_hk: '標記為「是」', zh_cn: '标记为“是”' },
+              context,
+            )}
+            data-confirm-cancel={Locale(
+              { en: 'Cancel', zh_hk: '取消', zh_cn: '取消' },
+              context,
+            )}
+            onclick={`syncParentAnswers(event, ${project_id})`}
+          >
+            <ion-icon name="checkmark-done-outline" slot="start"></ion-icon>
+            <Locale
+              en="Mark Parents Yes from Children"
+              zh_hk="依子標籤標記父標籤為「是」"
+              zh_cn="根据子标签标记父标签为“是”"
+            />
+          </ion-button>
+          <p style="font-size: 0.8rem; color: var(--ion-color-medium); margin: 0.5rem 0.25rem 0;">
+            <Locale
+              en="For every image where any child label is Yes, set its parent label to Yes. Existing parent answers are not changed to No."
+              zh_hk="對於任何子標籤標記為「是」的圖片，將其父標籤設為「是」。現有的父標籤答案不會被改為「否」。"
+              zh_cn="对于任何子标签标记为“是”的图片，将其父标签设为“是”。现有的父标签答案不会被改为“否”。"
+            />
+          </p>
+        </div>
+      )}
 
       {/* Labels list (tree: parents with their children nested underneath) */}
       <h3>Labels ({sortedLabels.length})</h3>
@@ -857,6 +937,7 @@ function ModifyLabel(attrs: {}, context: WsContext) {
       }
     }
 
+    let previous_dependency_id = label.dependency_id ?? null
     label.title = input.title
     label.dependency_id = dependency_id
     label.keypoint_template_id = resolveTemplateId(
@@ -867,6 +948,12 @@ function ModifyLabel(attrs: {}, context: WsContext) {
     // a child so a stale flag never leaks into the conflict map
     label.mutually_exclusive =
       !dependency_id && input.mutually_exclusive === true ? true : null
+
+    // Give the newly assigned parent (and its ancestors) a Yes answer on
+    // images where this label or one of its descendants is already Yes.
+    if (dependency_id != null && dependency_id !== previous_dependency_id) {
+      syncParentLabelAnswers({ project_id, user_id: user.id! })
+    }
 
     context.ws.send(['update-text', `#label-title-${label_id}`, input.title])
     context.ws.send(['redirect', `/manage-labels?project=${project_id}`])
@@ -1250,6 +1337,80 @@ function SetConflicts(attrs: {}, context: WsContext) {
   }
 }
 
+let syncParentAnswersParser = object({
+  project_id: int(),
+})
+
+function SyncParentAnswers(attrs: {}, context: WsContext) {
+  try {
+    let user = getAuthUser(context)
+    if (!user) throw 'You must be logged in'
+
+    let body = getContextFormBody(context)
+    let input = syncParentAnswersParser.parse(body)
+    let project_id = input.project_id
+    let project = proxy.project[project_id]
+    if (!project) throw 'Project not found'
+    if (!canEditProject(user, project)) {
+      throw 'You do not have permission to edit labels in this project'
+    }
+
+    let result = syncParentLabelAnswers({
+      project_id,
+      user_id: user.id!,
+    })
+
+    for (let label of filter(proxy.label, { project_id })) {
+      if (label.id == null) continue
+      let image_count = count(proxy.image_label, { label_id: label.id })
+      let text = `(${image_count || 'no'} images)`
+      context.ws.send([
+        'eval',
+        `var el = document.querySelector('#label-item-${label.id} .label-image-count'); if (el) el.textContent = ${JSON.stringify(text)};`,
+      ])
+    }
+
+    let message = Locale(
+      {
+        en:
+          result.updated > 0
+            ? `Marked ${result.updated.toLocaleString()} parent answer(s) as Yes.`
+            : 'All parent labels are already in sync.',
+        zh_hk:
+          result.updated > 0
+            ? `已將 ${result.updated.toLocaleString()} 個父標籤答案標記為「是」。`
+            : '所有父標籤已同步。',
+        zh_cn:
+          result.updated > 0
+            ? `已将 ${result.updated.toLocaleString()} 个父标签答案标记为“是”。`
+            : '所有父标签已同步。',
+      },
+      context,
+    )
+    context.ws.send([
+      'eval',
+      `if (typeof showToast === 'function') showToast(${JSON.stringify(message)}, '${result.updated > 0 ? 'success' : 'info'}');`,
+    ])
+    context.ws.send([
+      'eval',
+      `var btn = document.getElementById('sync-parent-answers-button'); if (btn) btn.disabled = false;`,
+    ])
+    throw EarlyTerminate
+  } catch (error) {
+    if (error === EarlyTerminate) throw EarlyTerminate
+    console.error(error)
+    context.ws.send([
+      'eval',
+      `if (typeof showToast === 'function') showToast(${JSON.stringify(String(error))}, 'error');`,
+    ])
+    context.ws.send([
+      'eval',
+      `var btn = document.getElementById('sync-parent-answers-button'); if (btn) btn.disabled = false;`,
+    ])
+    throw EarlyTerminate
+  }
+}
+
 let routes = {
   '/manage-labels': {
     title: <ProjectPageTitle t={pageTitle} />,
@@ -1302,6 +1463,12 @@ let routes = {
     title: apiEndpointTitle,
     description: 'Set conflicting labels',
     node: <SetConflicts />,
+    streaming: false,
+  },
+  '/manage-labels/sync-parent-answers': {
+    title: apiEndpointTitle,
+    description: 'Mark parent labels Yes for images with any child Yes',
+    node: <SyncParentAnswers />,
     streaming: false,
   },
 } satisfies Routes

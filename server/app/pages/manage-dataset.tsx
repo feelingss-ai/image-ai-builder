@@ -15,7 +15,7 @@ import { array, boolean, id, object, optional, string, values } from 'cast.ts'
 import { showError } from '../components/error.js'
 import { getAuthUser, getAuthUserId } from '../auth/user.js'
 import { Locale, ProjectPageTitle, makeThrows } from '../components/locale.js'
-import { del, filter, seedRow, count } from 'better-sqlite3-proxy'
+import { del, filter, count } from 'better-sqlite3-proxy'
 import { Image, Project, proxy } from '../../../db/proxy.js'
 import { db } from '../../../db/db.js'
 import { Script } from '../components/script.js'
@@ -53,6 +53,12 @@ import {
 import { getImageEmbedding } from '../embedding.js'
 import { invalidateProjectVectorCache } from '../embedding.js'
 import AutoLabel from '../auto-label.js'
+import {
+  applyImageLabelAnswer,
+  applyImageLabelAnswersToImages,
+  getProjectLabelCascadeInfo,
+  restoreImageLabelsWithCascade,
+} from '../image-label-answer.js'
 
 // same rule as dataset-helpers toLabelFilename (fs.ts) — reimplemented here
 // because fs.ts pulls in the native `canvas` module via its imports
@@ -1599,9 +1605,11 @@ function reclassify(
   mark_answer: number,
   selected_image_ids: number[],
   user_id: number,
+  project_id: number,
 ) {
   if (selected_image_ids.length === 0) return
   const placeholders = selected_image_ids.map(() => '?').join(', ')
+  let cascade = getProjectLabelCascadeInfo(project_id)
   const trx = db.transaction(() => {
     // delete existing answer records for these images on this label
     db.prepare(
@@ -1611,14 +1619,15 @@ function reclassify(
       AND image_id IN (${placeholders})
       `,
     ).run(label_id, ...selected_image_ids)
-    // insert new answer records
-    const insertStmt = db.prepare(/* sql */ `
-      INSERT INTO image_label (label_id, image_id, answer, user_id)
-      VALUES (@label_id, @image_id, @answer, @user_id)
-      `)
-    for (const image_id of selected_image_ids) {
-      insertStmt.run({ label_id, image_id, answer: mark_answer, user_id })
-    }
+    // insert new answer records, cascading parents Yes and conflicts No
+    applyImageLabelAnswersToImages({
+      image_ids: selected_image_ids,
+      label_id,
+      answer: mark_answer,
+      user_id,
+      project_id,
+      cascade,
+    })
   })
   trx()
 }
@@ -2769,6 +2778,7 @@ function UpdateAnnotation(attrs: {}, context: WsContext) {
       throw 'You do not have permission to modify this project'
 
     // delete existing answer records for this image+label, then insert new one
+    // with parent-Yes and conflict-No cascade
     db.prepare(
       /* sql */ `
       DELETE FROM image_label
@@ -2776,16 +2786,12 @@ function UpdateAnnotation(attrs: {}, context: WsContext) {
     `,
     ).run({ image_id: input.image_id, label_id: input.label_id })
 
-    db.prepare(
-      /* sql */ `
-      INSERT INTO image_label (image_id, label_id, answer, user_id)
-      VALUES (:image_id, :label_id, :answer, :user_id)
-    `,
-    ).run({
+    applyImageLabelAnswer({
       image_id: input.image_id,
       label_id: input.label_id,
       answer: input.answer ? 1 : 0,
       user_id,
+      project_id: project.id!,
     })
 
     // refresh progress bars in label panel
@@ -3617,32 +3623,6 @@ async function storeImageFromZipEntry(options: {
   return { image_id: imageId, content_hash: contentHash }
 }
 
-// restore image_label answers (latest answer semantics) for imported images
-function restoreImageLabels(options: {
-  items: Array<{
-    imageId: number
-    labels: Array<{ label_title: string; answer: number }>
-  }>
-  labelTitleToId: Map<string, number>
-  user_id: number
-}): number {
-  let { items, labelTitleToId, user_id } = options
-  let imported_labels = 0
-  for (let item of items) {
-    for (let il of item.labels) {
-      let labelId = labelTitleToId.get(il.label_title)
-      if (labelId == null) continue
-      seedRow(
-        proxy.image_label,
-        { image_id: item.imageId, label_id: labelId, user_id },
-        { answer: il.answer },
-      )
-      imported_labels++
-    }
-  }
-  return imported_labels
-}
-
 // ---------------------------------------------------------------------------
 // YOLO dataset import (data.yaml + {train,val,test}/{images,labels})
 // ---------------------------------------------------------------------------
@@ -3810,9 +3790,10 @@ async function importYoloDataset(options: {
     }
   }
 
-  let imported_labels = restoreImageLabels({
+  let imported_labels = restoreImageLabelsWithCascade({
     items: labelItems,
     labelTitleToId,
+    project_id,
     user_id,
   })
 
@@ -4028,8 +4009,8 @@ async function ImportDataset(context: ExpressContext) {
     imported_images++
   }
 
-  // ---- 3. restore image_label (latest answer) ----
-  let imported_labels = restoreImageLabels({
+  // ---- 3. restore image_label (latest answer + parent/conflict cascade) ----
+  let imported_labels = restoreImageLabelsWithCascade({
     items: metadata.images
       .map(metaImage => ({
         imageId: imageIdByFilename.get(basename(metaImage.filename)),
@@ -4044,6 +4025,7 @@ async function ImportDataset(context: ExpressContext) {
         } => item.imageId != null,
       ),
     labelTitleToId,
+    project_id,
     user_id,
   })
 
@@ -4116,6 +4098,7 @@ function Reclassify(attrs: {}, context: WsContext) {
         stringToNumber(mark_answer)!,
         selected_image_ids,
         user.id,
+        project_id,
       )
     }
 

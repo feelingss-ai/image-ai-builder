@@ -3,7 +3,6 @@ import { ajaxRoute } from '../api-route.js'
 import { Routes } from '../routes.js'
 import { apiEndpointTitle } from '../../config.js'
 import Style from '../components/style.js'
-import { seedRow } from 'better-sqlite3-proxy'
 import {
   DynamicContext,
   ExpressContext,
@@ -36,6 +35,7 @@ import {
   getLabelTreePrefixMap,
   orderLabelsByHierarchy,
 } from '../label-order.js'
+import { applyImageLabelAnswer } from '../image-label-answer.js'
 import { NoProjectMessage } from '../components/no-project-message.js'
 import { NoAccessMessage } from '../components/no-access-message.js'
 import { ReadOnlyNotice } from '../components/read-only-notice.js'
@@ -1237,52 +1237,18 @@ function SubmitAnnotation(attrs: {}, context: WsContext) {
       image.rotation = input.rotation
     }
 
-    // Insert new annotation record into the database
-    seedRow(
-      proxy.image_label,
-      {
-        label_id: label.id!,
-        image_id: image.id!,
-        user_id: user.id!,
-      },
-      {
-        answer: +input.answer,
-      },
-    )
+    let project_id = image.project_id!
 
-    // If marking as positive and this label has a dependency, also mark dependency as positive (precondition)
-    if (+input.answer === 1 && label.dependency_id) {
-      seedRow(
-        proxy.image_label,
-        {
-          label_id: label.dependency_id,
-          image_id: image.id!,
-          user_id: user.id!,
-        },
-        { answer: 1 },
-      )
-    }
-
-    // Conflict rule: marking YES forces conflicting labels to NO (they cannot
-    // also be positive). Marking NO does NOT touch conflicting labels — the
-    // user may still mark them yes/no freely.
-    if (+input.answer === 1) {
-      let conflictMap = getProjectConflictMap(image.project_id!)
-      for (let conflictId of conflictMap[label.id!] || []) {
-        seedRow(
-          proxy.image_label,
-          {
-            label_id: conflictId,
-            image_id: image.id!,
-            user_id: user.id!,
-          },
-          { answer: 0 },
-        )
-      }
-    }
+    // Marks ancestor labels Yes and conflicting labels No when answer is Yes.
+    applyImageLabelAnswer({
+      image_id: image.id!,
+      label_id: label.id!,
+      answer: +input.answer,
+      user_id: user.id!,
+      project_id,
+    })
 
     // Calculate the updated count of annotated images
-    let project_id = image.project_id!
     let new_count = count_annotated_images.get({
       label_id: input.label,
       project_id: project_id!,

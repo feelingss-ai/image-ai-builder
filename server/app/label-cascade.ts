@@ -42,22 +42,30 @@ export function planBatchLabelAnswers(options: {
     return ancestors
   }
 
-  // A child is skipped whenever an ancestor is explicitly marked No.
-  let isBlockedByParentNo = (labelId: number): boolean =>
-    getAncestors(labelId).some(id => requested.get(id) === 0)
-
   let effective = new Map<number, number>()
+
+  // A child is skipped whenever an ancestor is explicitly marked No (or was
+  // forced No by a conflict cascade before this request).
+  let isBlockedByParentNo = (labelId: number): boolean =>
+    getAncestors(labelId).some(
+      id => requested.get(id) === 0 || effective.get(id) === 0,
+    )
+
+  let forceConflictsNo = (labelId: number) => {
+    for (let conflictId of conflictMap[labelId] || []) {
+      if (conflictId !== labelId) {
+        effective.set(conflictId, 0)
+      }
+    }
+  }
   for (let request of requests) {
     if (isBlockedByParentNo(request.label_id)) continue
     effective.set(request.label_id, request.answer)
     if (request.answer !== 1) continue
+    forceConflictsNo(request.label_id)
     for (let ancestorId of getAncestors(request.label_id)) {
       effective.set(ancestorId, 1)
-    }
-    for (let conflictId of conflictMap[request.label_id] || []) {
-      if (conflictId !== request.label_id) {
-        effective.set(conflictId, 0)
-      }
+      forceConflictsNo(ancestorId)
     }
   }
 
@@ -65,4 +73,18 @@ export function planBatchLabelAnswers(options: {
     label_id,
     answer,
   }))
+}
+
+export function planLabelAnswer(options: {
+  labels: BatchLabelInfo[]
+  conflictMap: Record<number, number[]>
+  label_id: number
+  answer: number
+}): BatchLabelRequest[] {
+  let { labels, conflictMap, label_id, answer } = options
+  return planBatchLabelAnswers({
+    labels,
+    conflictMap,
+    requests: [{ label_id, answer }],
+  })
 }

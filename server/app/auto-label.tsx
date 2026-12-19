@@ -1,4 +1,3 @@
-import { seedRow } from 'better-sqlite3-proxy'
 import { proxy } from '../../db/proxy.js'
 import { db } from '../../db/db.js'
 import { env } from '../env.js'
@@ -14,7 +13,10 @@ import { getAuthUser } from './auth/user.js'
 import { EarlyTerminate } from '../exception.js'
 import { sessions } from './session.js'
 import { ServerMessage } from '../../client/types.js'
-import { getProjectConflictMap } from './context/project-context.js'
+import {
+  applyImageLabelAnswer,
+  getProjectLabelCascadeInfo,
+} from './image-label-answer.js'
 
 /**
  * One-click AI auto label service.
@@ -151,9 +153,7 @@ export function startAutoLabelJob(options: {
     return { ok: false, error: 'all images are already annotated' }
   }
 
-  // conflicting labels get the opposite answer automatically (same rule as
-  // the manual annotation in annotate-image.tsx)
-  let conflictIds = getProjectConflictMap(project_id)[label_id] || []
+  let cascade = getProjectLabelCascadeInfo(project_id)
 
   let job: AutoLabelJob = {
     status: 'running',
@@ -213,30 +213,14 @@ export function startAutoLabelJob(options: {
         }
         if (answer) {
           let answerValue = answer === 'yes' ? 1 : 0
-          seedRow(
-            proxy.image_label,
-            {
-              label_id,
-              image_id: image.id!,
-              user_id,
-            },
-            { answer: answerValue },
-          )
-          // conflicting labels are forced to no when this label is yes
-          // (marking no does not touch them) — same as manual annotation
-          if (answerValue === 1) {
-            for (let conflictId of conflictIds) {
-              seedRow(
-                proxy.image_label,
-                {
-                  label_id: conflictId,
-                  image_id: image.id!,
-                  user_id,
-                },
-                { answer: 0 },
-              )
-            }
-          }
+          applyImageLabelAnswer({
+            image_id: image.id!,
+            label_id,
+            answer: answerValue,
+            user_id,
+            project_id,
+            cascade,
+          })
           if (answer === 'yes') job.yes++
           else job.no++
           consecutive_failures = 0
