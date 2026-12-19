@@ -352,6 +352,14 @@ function copy_share_project_url() {
   }
 }
 
+function open_share_project_dataset() {
+  let modal = document.getElementById('shareProjectModal')
+  if (!modal) return
+  let project_id = modal.dataset.project_id
+  if (!project_id) return
+  window.location.href = '/dataset?project=' + encodeURIComponent(project_id)
+}
+
 function share_project_url() {
   let modal = document.getElementById('shareProjectModal')
   let url_el = document.getElementById('share-project-url')
@@ -495,6 +503,14 @@ function ShareProjectModal(attrs: {}, context: DynamicContext) {
           <ion-button fill="outline" onclick="copy_share_project_url()">
             <ion-icon name="copy-outline" slot="start"></ion-icon>
             <Locale en="Copy Link" zh_hk="複製連結" zh_cn="复制链接" />
+          </ion-button>
+          <ion-button
+            id="share-view-dataset-button"
+            fill="outline"
+            onclick="open_share_project_dataset()"
+          >
+            <ion-icon name="globe-outline" slot="start"></ion-icon>
+            <Locale en="View Dataset" zh_hk="查看數據集" zh_cn="查看数据集" />
           </ion-button>
           <ion-button id="share-native-button" onclick="share_project_url()">
             <ion-icon name="share-social-outline" slot="start"></ion-icon>
