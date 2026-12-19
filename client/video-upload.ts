@@ -11,6 +11,8 @@ type KeptFrame = {
   duplicate: boolean
 }
 
+type SampleMode = 'interval' | 'even'
+
 type VideoUploadState = {
   generation: number
   file: File | null
@@ -22,6 +24,7 @@ type VideoUploadState = {
   fps: number
   kept: KeptFrame[]
   nextId: number
+  sampleMode: SampleMode
   extracting: boolean
   cancelExtract: boolean
   uploading: boolean
@@ -43,18 +46,28 @@ type VideoElements = {
   workspace: HTMLElement
   video: HTMLVideoElement
   canvas: HTMLCanvasElement
+  playOverlay: HTMLElement
+  playOverlayIcon: HTMLElement
   time: HTMLElement
   frame: HTMLElement
   fps: HTMLElement
   meta: HTMLElement
   slider: HTMLInputElement
   ticks: HTMLElement
+  stepSelect: HTMLSelectElement
+  stepIntervalOption: HTMLOptionElement
   prevBtn: HTMLButtonElement
-  playBtn: HTMLButtonElement
   nextBtn: HTMLButtonElement
   markBtn: HTMLButtonElement
   intervalInput: HTMLInputElement
   maxFramesInput: HTMLInputElement
+  modeIntervalBtn: HTMLButtonElement
+  modeEvenBtn: HTMLButtonElement
+  evenCountInput: HTMLInputElement
+  intervalField: HTMLElement
+  maxFramesField: HTMLElement
+  evenCountField: HTMLElement
+  sampleFields: HTMLElement
   extractBtn: HTMLButtonElement
   cancelBtn: HTMLButtonElement
   progress: HTMLElement
@@ -65,6 +78,8 @@ type VideoElements = {
   uploadBtn: HTMLButtonElement
   uploadStatus: HTMLElement
   uploadedList: HTMLElement
+  labelList: HTMLElement
+  labelSummary: HTMLElement
 }
 
 type VideoWithFrameCallback = HTMLVideoElement & {
@@ -78,6 +93,7 @@ let MAX_CAPTURE_EDGE = 1280
 let JPEG_QUALITY = 0.9
 let THUMB_EDGE = 200
 let MAX_KEPT_FRAMES = 100
+let VIDEO_SETTINGS_PREFIX = 'video-upload:'
 
 let state: VideoUploadState | null = null
 
@@ -93,6 +109,7 @@ function createState(): VideoUploadState {
     fps: 0,
     kept: [],
     nextId: 1,
+    sampleMode: 'interval',
     extracting: false,
     cancelExtract: false,
     uploading: false,
@@ -122,18 +139,30 @@ function queryVideoElements(): VideoElements {
     workspace: elementById<HTMLElement>('videoWorkspace'),
     video: elementById<HTMLVideoElement>('videoPreview'),
     canvas: elementById<HTMLCanvasElement>('videoCanvas'),
+    playOverlay: elementById<HTMLElement>('videoPlayOverlay'),
+    playOverlayIcon: elementById<HTMLElement>('videoPlayOverlayIcon'),
     time: elementById<HTMLElement>('videoTime'),
     frame: elementById<HTMLElement>('videoFrame'),
     fps: elementById<HTMLElement>('videoFps'),
     meta: elementById<HTMLElement>('videoMeta'),
     slider: elementById<HTMLInputElement>('videoSlider'),
     ticks: elementById<HTMLElement>('videoTicks'),
+    stepSelect: elementById<HTMLSelectElement>('videoStepSelect'),
+    stepIntervalOption: elementById<HTMLOptionElement>(
+      'videoStepIntervalOption',
+    ),
     prevBtn: elementById<HTMLButtonElement>('videoPrevBtn'),
-    playBtn: elementById<HTMLButtonElement>('videoPlayBtn'),
     nextBtn: elementById<HTMLButtonElement>('videoNextBtn'),
     markBtn: elementById<HTMLButtonElement>('videoMarkBtn'),
     intervalInput: elementById<HTMLInputElement>('videoIntervalInput'),
     maxFramesInput: elementById<HTMLInputElement>('videoMaxFramesInput'),
+    modeIntervalBtn: elementById<HTMLButtonElement>('videoModeIntervalBtn'),
+    modeEvenBtn: elementById<HTMLButtonElement>('videoModeEvenBtn'),
+    evenCountInput: elementById<HTMLInputElement>('videoEvenCountInput'),
+    intervalField: elementById<HTMLElement>('videoIntervalField'),
+    maxFramesField: elementById<HTMLElement>('videoMaxFramesField'),
+    evenCountField: elementById<HTMLElement>('videoEvenCountField'),
+    sampleFields: elementById<HTMLElement>('videoSampleFields'),
     extractBtn: elementById<HTMLButtonElement>('videoExtractBtn'),
     cancelBtn: elementById<HTMLButtonElement>('videoCancelBtn'),
     progress: elementById<HTMLElement>('videoProgress'),
@@ -144,6 +173,8 @@ function queryVideoElements(): VideoElements {
     uploadBtn: elementById<HTMLButtonElement>('videoUploadBtn'),
     uploadStatus: elementById<HTMLElement>('videoUploadStatus'),
     uploadedList: elementById<HTMLElement>('videoUploadedList'),
+    labelList: elementById<HTMLElement>('videoLabelList'),
+    labelSummary: elementById<HTMLElement>('videoLabelSummary'),
   }
 }
 
@@ -250,12 +281,12 @@ function attachVideoEvents(elements: VideoElements) {
   })
 
   video.addEventListener('play', () => {
-    updatePlayButton(elements)
+    updatePlayHint(elements)
     startPlaybackLoop(elements)
   })
 
   video.addEventListener('pause', () => {
-    updatePlayButton(elements)
+    updatePlayHint(elements)
     stopPlaybackLoop()
     paintCurrentFrame(elements)
     updateReadout(elements)
@@ -289,8 +320,34 @@ function attachUiEvents(elements: VideoElements) {
 
   elements.prevBtn.addEventListener('click', () => stepFrame(elements, -1))
   elements.nextBtn.addEventListener('click', () => stepFrame(elements, 1))
-  elements.playBtn.addEventListener('click', () => togglePlay(elements))
+  elements.canvas.addEventListener('click', () => togglePlay(elements))
+  elements.canvas.addEventListener('keydown', event => {
+    if (event.key !== ' ' && event.key !== 'Enter') return
+    event.preventDefault()
+    togglePlay(elements)
+  })
   elements.markBtn.addEventListener('click', () => markFrame(elements))
+  elements.modeIntervalBtn.addEventListener('click', () =>
+    setSampleMode(elements, 'interval'),
+  )
+  elements.modeEvenBtn.addEventListener('click', () =>
+    setSampleMode(elements, 'even'),
+  )
+  elements.intervalInput.addEventListener('input', () => {
+    updateSampleModeLabels(elements)
+    persistVideoSettings(elements)
+  })
+  elements.maxFramesInput.addEventListener('input', () => {
+    updateSampleModeLabels(elements)
+    persistVideoSettings(elements)
+  })
+  elements.evenCountInput.addEventListener('input', () => {
+    updateSampleModeLabels(elements)
+    persistVideoSettings(elements)
+  })
+  elements.stepSelect.addEventListener('change', () =>
+    persistVideoSettings(elements),
+  )
   elements.extractBtn.addEventListener('click', () => extractFrames(elements))
   elements.cancelBtn.addEventListener('click', () => {
     if (!state || !state.extracting) return
@@ -300,6 +357,248 @@ function attachUiEvents(elements: VideoElements) {
   })
   elements.clearBtn.addEventListener('click', () => clearKeptFrames(elements))
   elements.uploadBtn.addEventListener('click', () => uploadKeptFrames(elements))
+  elements.labelList.addEventListener('click', event => {
+    let target = event.target as HTMLElement | null
+    let button = target?.closest(
+      '.video-batch-option',
+    ) as HTMLButtonElement | null
+    if (!button || button.disabled) return
+    let row = button.closest('.video-batch-label-row') as HTMLElement | null
+    if (!row || !row.dataset.labelId) return
+    let labelId = Number(row.dataset.labelId)
+    if (!Number.isFinite(labelId)) return
+    let value = button.dataset.value || ''
+    applyVideoLabelValue(elements, labelId, value)
+  })
+}
+
+function getSelectedVideoLabels(
+  elements: VideoElements,
+): { label_id: number; answer: number }[] {
+  let selected: { label_id: number; answer: number }[] = []
+  elements.labelList
+    .querySelectorAll<HTMLElement>('.video-batch-label-row')
+    .forEach(row => {
+      let value = row.dataset.value || ''
+      let labelId = Number(row.dataset.labelId)
+      if (!labelId || (value !== 'yes' && value !== 'no')) return
+      selected.push({ label_id: labelId, answer: value === 'yes' ? 1 : 0 })
+    })
+  return selected
+}
+
+function updateVideoLabelSummary(elements: VideoElements) {
+  let count = getSelectedVideoLabels(elements).length
+  let noneTemplate = elements.labelSummary.dataset.noneTemplate || 'All skipped'
+  let selectedTemplate =
+    elements.labelSummary.dataset.selectedTemplate || '{count} selected'
+  elements.labelSummary.textContent =
+    count > 0
+      ? selectedTemplate.replace('{count}', count.toLocaleString())
+      : noneTemplate
+}
+
+function setVideoLabelRowValue(row: HTMLElement, value: string) {
+  row.dataset.value = value
+  row
+    .querySelectorAll<HTMLButtonElement>('.video-batch-option')
+    .forEach(button => {
+      let active = (button.dataset.value || '') === value
+      button.classList.toggle('active', active)
+      button.setAttribute('aria-checked', String(active))
+    })
+}
+
+function applyVideoLabelValue(
+  elements: VideoElements,
+  labelId: number,
+  value: string,
+) {
+  let deps: Record<string, number | null> = {}
+  let conflicts: Record<string, number[]> = {}
+  try {
+    deps = JSON.parse(elements.labelList.dataset.labelDeps || '{}')
+  } catch {}
+  try {
+    conflicts = JSON.parse(elements.labelList.dataset.labelConflicts || '{}')
+  } catch {}
+  let targets = new Map<number, string>()
+  if (value === 'yes') {
+    let visited = new Set<number>()
+    let current: number | null | undefined = labelId
+    while (
+      current != null &&
+      Number.isFinite(current) &&
+      !visited.has(current)
+    ) {
+      visited.add(current)
+      targets.set(current, 'yes')
+      let parent = deps[String(current)]
+      current = parent == null ? null : Number(parent)
+    }
+    for (let conflictId of conflicts[String(labelId)] || []) {
+      if (conflictId !== labelId) targets.set(conflictId, 'no')
+    }
+  } else {
+    targets.set(labelId, value)
+  }
+  for (let [id, rowValue] of targets) {
+    let row = elements.labelList.querySelector<HTMLElement>(
+      '.video-batch-label-row[data-label-id="' + id + '"]',
+    )
+    if (row) setVideoLabelRowValue(row, rowValue)
+  }
+  updateVideoLabelState(elements)
+}
+
+function updateVideoLabelState(elements: VideoElements) {
+  let deps: Record<string, number | null> = {}
+  try {
+    deps = JSON.parse(elements.labelList.dataset.labelDeps || '{}')
+  } catch {}
+  let busy = !!state && (state.extracting || state.uploading)
+  elements.labelList
+    .querySelectorAll<HTMLElement>('.video-batch-label-row')
+    .forEach(row => {
+      let labelId = row.dataset.labelId
+      if (!labelId) return
+      let disabledByParentNo = false
+      let visited = new Set<string>()
+      let parent = deps[labelId]
+      while (parent != null && !visited.has(String(parent))) {
+        visited.add(String(parent))
+        let parentRow = elements.labelList.querySelector<HTMLElement>(
+          '.video-batch-label-row[data-label-id="' + parent + '"]',
+        )
+        if (parentRow && parentRow.dataset.value === 'no') {
+          disabledByParentNo = true
+          break
+        }
+        parent = deps[String(parent)]
+      }
+      row.hidden = false
+      row.classList.toggle(
+        'video-batch-label-row--disabled',
+        disabledByParentNo,
+      )
+      if (disabledByParentNo) {
+        row.setAttribute('aria-disabled', 'true')
+        if ((row.dataset.value || '') !== '') {
+          setVideoLabelRowValue(row, '')
+        }
+      } else {
+        row.removeAttribute('aria-disabled')
+      }
+      row
+        .querySelectorAll<HTMLButtonElement>('.video-batch-option')
+        .forEach(button => {
+          button.disabled = busy || disabledByParentNo
+        })
+    })
+  updateVideoLabelSummary(elements)
+}
+
+function updateSampleModeLabels(elements: VideoElements) {
+  let intervalRaw = elements.intervalInput.value.trim()
+  let intervalText = intervalRaw !== '' ? intervalRaw : '1'
+  let maxRaw = elements.maxFramesInput.value.trim()
+  let maxCount = Math.floor(Number(maxRaw))
+  let hasMax = maxRaw !== '' && Number.isFinite(maxCount) && maxCount >= 1
+  let intervalTemplate = hasMax
+    ? elements.modeIntervalBtn.dataset.templateWithMax ||
+      elements.modeIntervalBtn.dataset.template ||
+      'Every {interval}s · max {max}'
+    : elements.modeIntervalBtn.dataset.template || 'Every {interval}s'
+  elements.modeIntervalBtn.textContent = intervalTemplate
+    .replace('{interval}', intervalText)
+    .replace('{max}', hasMax ? maxCount.toLocaleString() : '')
+  let countRaw = elements.evenCountInput.value.trim()
+  let count = Math.floor(Number(countRaw))
+  let countText =
+    countRaw !== '' && Number.isFinite(count) && count >= 1
+      ? count.toLocaleString()
+      : 'N'
+  let evenTemplate =
+    elements.modeEvenBtn.dataset.template || 'Evenly {count} frames'
+  elements.modeEvenBtn.textContent = evenTemplate.replace('{count}', countText)
+  let stepIntervalTemplate =
+    elements.stepIntervalOption.dataset.template ||
+    'Same as interval ({interval}s)'
+  elements.stepIntervalOption.textContent = stepIntervalTemplate.replace(
+    '{interval}',
+    intervalText,
+  )
+}
+
+function updateSampleModeUi(elements: VideoElements, mode: SampleMode) {
+  let isEven = mode === 'even'
+  elements.modeIntervalBtn.classList.toggle('active', !isEven)
+  elements.modeIntervalBtn.setAttribute('aria-checked', String(!isEven))
+  elements.modeEvenBtn.classList.toggle('active', isEven)
+  elements.modeEvenBtn.setAttribute('aria-checked', String(isEven))
+  elements.intervalField.hidden = isEven
+  elements.maxFramesField.hidden = isEven
+  elements.evenCountField.hidden = !isEven
+  elements.sampleFields.dataset.mode = mode
+  updateSampleModeLabels(elements)
+}
+
+function readStoredSetting(key: string): string | null {
+  try {
+    return window.localStorage.getItem(VIDEO_SETTINGS_PREFIX + key)
+  } catch {
+    return null
+  }
+}
+
+function writeStoredSetting(key: string, value: string) {
+  try {
+    window.localStorage.setItem(VIDEO_SETTINGS_PREFIX + key, value)
+  } catch {}
+}
+
+function restoreVideoSettings(elements: VideoElements) {
+  let mode = readStoredSetting('sample-mode')
+  if (state && (mode === 'interval' || mode === 'even')) {
+    state.sampleMode = mode
+  }
+  let interval = readStoredSetting('interval')
+  if (interval !== null && interval.trim() !== '') {
+    elements.intervalInput.value = interval
+  }
+  let maxFrames = readStoredSetting('max-frames')
+  if (maxFrames !== null) {
+    elements.maxFramesInput.value = maxFrames
+  }
+  let evenCount = readStoredSetting('even-count')
+  if (evenCount !== null && evenCount.trim() !== '') {
+    elements.evenCountInput.value = evenCount
+  }
+  let step = readStoredSetting('step')
+  if (
+    step !== null &&
+    Array.from(elements.stepSelect.options).some(
+      option => option.value === step,
+    )
+  ) {
+    elements.stepSelect.value = step
+  }
+}
+
+function persistVideoSettings(elements: VideoElements) {
+  if (!state) return
+  writeStoredSetting('sample-mode', state.sampleMode)
+  writeStoredSetting('interval', elements.intervalInput.value)
+  writeStoredSetting('max-frames', elements.maxFramesInput.value)
+  writeStoredSetting('even-count', elements.evenCountInput.value)
+  writeStoredSetting('step', elements.stepSelect.value)
+}
+
+function setSampleMode(elements: VideoElements, mode: SampleMode) {
+  if (!state || state.extracting || state.uploading) return
+  state.sampleMode = mode
+  updateSampleModeUi(elements, mode)
+  persistVideoSettings(elements)
 }
 
 function loadVideo(file: File, elements: VideoElements) {
@@ -394,8 +693,14 @@ function updateReadout(elements: VideoElements) {
   updateTickHighlight(elements)
 }
 
-function updatePlayButton(elements: VideoElements) {
-  elements.playBtn.textContent = elements.video.paused ? 'Play' : 'Pause'
+function updatePlayHint(elements: VideoElements) {
+  let paused = elements.video.paused
+  elements.canvas.setAttribute(
+    'aria-label',
+    paused ? 'Play video' : 'Pause video',
+  )
+  elements.playOverlay.classList.toggle('playing', !paused)
+  elements.playOverlayIcon.setAttribute('name', paused ? 'play' : 'pause')
 }
 
 function updateControls(elements: VideoElements) {
@@ -404,13 +709,15 @@ function updateControls(elements: VideoElements) {
   let busy = state.extracting || state.uploading
   elements.prevBtn.disabled = !loaded || busy
   elements.nextBtn.disabled = !loaded || busy
-  elements.playBtn.disabled = !loaded || busy
   elements.markBtn.disabled = !loaded || busy || state.capturing
   elements.slider.disabled = !loaded || busy
   elements.extractBtn.disabled = !loaded || busy
+  elements.modeIntervalBtn.disabled = busy
+  elements.modeEvenBtn.disabled = busy
   elements.cancelBtn.hidden = !state.extracting
   elements.cancelBtn.disabled = !state.extracting || state.cancelExtract
   elements.clearBtn.disabled = busy || state.kept.length === 0
+  updateVideoLabelState(elements)
   let pendingUploads = state.kept.filter(frame => !frame.uploaded).length
   elements.uploadBtn.disabled = busy || pendingUploads === 0
   elements.uploadBtn.textContent = state.uploading
@@ -420,7 +727,7 @@ function updateControls(elements: VideoElements) {
       : 'Upload Kept Frames'
   elements.markBtn.textContent = state.capturing ? 'Capturing…' : 'Mark Frame'
   elements.keptCount.textContent = state.kept.length.toLocaleString()
-  updatePlayButton(elements)
+  updatePlayHint(elements)
 }
 
 function updateVideoUi(elements: VideoElements) {
@@ -534,7 +841,22 @@ async function stepFrame(elements: VideoElements, direction: number) {
       : session.seekShown !== null
         ? session.seekShown
         : elements.video.currentTime
-  seekVideo(elements, base + direction / fps)
+  let step = elements.stepSelect.value
+  let target: number
+  if (step === 'frame') {
+    target = base + direction / fps
+  } else {
+    let stepSeconds =
+      step === 'interval'
+        ? Number(elements.intervalInput.value.trim())
+        : parseFloat(step)
+    if (!Number.isFinite(stepSeconds) || stepSeconds <= 0) {
+      setStatus(elements, 'Interval must be a positive number.', true)
+      return
+    }
+    target = Math.round((base + direction * stepSeconds) * fps) / fps
+  }
+  seekVideo(elements, target)
 }
 
 function togglePlay(elements: VideoElements) {
@@ -944,18 +1266,38 @@ async function extractFrames(elements: VideoElements) {
   let session = state
   let generation = session.generation
   let video = elements.video
-  let interval = Number(elements.intervalInput.value)
-  if (!Number.isFinite(interval) || interval < 0.05) {
-    setStatus(elements, 'Interval must be at least 0.05 seconds.', true)
-    return
-  }
-  let maxInput = elements.maxFramesInput.value.trim()
+  let mode = session.sampleMode
+  let interval = 0
   let maxFrames = 0
-  if (maxInput !== '') {
-    maxFrames = Math.floor(Number(maxInput))
-    if (!Number.isFinite(maxFrames) || maxFrames < 1) {
-      setStatus(elements, 'Max frames must be a positive whole number.', true)
+  let evenCount = 0
+  if (mode === 'even') {
+    let countInput = elements.evenCountInput.value.trim()
+    evenCount = Math.floor(Number(countInput))
+    if (countInput === '' || !Number.isFinite(evenCount) || evenCount < 1) {
+      setStatus(elements, 'Frame count must be a positive whole number.', true)
       return
+    }
+    if (evenCount > MAX_KEPT_FRAMES) {
+      setStatus(
+        elements,
+        'Frame count cannot exceed ' + MAX_KEPT_FRAMES.toLocaleString() + '.',
+        true,
+      )
+      return
+    }
+  } else {
+    interval = Number(elements.intervalInput.value)
+    if (!Number.isFinite(interval) || interval < 0.05) {
+      setStatus(elements, 'Interval must be at least 0.05 seconds.', true)
+      return
+    }
+    let maxInput = elements.maxFramesInput.value.trim()
+    if (maxInput !== '') {
+      maxFrames = Math.floor(Number(maxInput))
+      if (!Number.isFinite(maxFrames) || maxFrames < 1) {
+        setStatus(elements, 'Max frames must be a positive whole number.', true)
+        return
+      }
     }
   }
   if (!session.duration || !Number.isFinite(session.duration)) {
@@ -973,18 +1315,36 @@ async function extractFrames(elements: VideoElements) {
   }
   let tolerance = getFrameTolerance()
   let targetTimes: number[] = []
-  for (let time = 0; time < session.duration - 0.0005; time += interval) {
-    let rounded = Number(time.toFixed(6))
+  let addTargetTime = (time: number) => {
+    if (time < 0 || time >= session.duration - 0.0005) return
     let alreadyKept = session.kept.some(
-      frame => Math.abs(frame.time - rounded) <= tolerance,
+      frame => Math.abs(frame.time - time) <= tolerance,
     )
-    if (!alreadyKept) targetTimes.push(rounded)
-    if (targetTimes.length >= MAX_KEPT_FRAMES) break
+    if (alreadyKept) return
+    let duplicateTarget = targetTimes.some(
+      existing => Math.abs(existing - time) <= tolerance,
+    )
+    if (duplicateTarget) return
+    targetTimes.push(time)
   }
-  if (maxFrames > 0) targetTimes = targetTimes.slice(0, maxFrames)
+  if (mode === 'even') {
+    for (let index = 0; index < evenCount; index++) {
+      // Centered positions stay strictly inside (0, duration), evenly spaced
+      // and clear of the duration end.
+      let time = ((index + 0.5) * session.duration) / evenCount
+      addTargetTime(Number(time.toFixed(6)))
+      if (targetTimes.length >= room) break
+    }
+  } else {
+    let limit = maxFrames > 0 ? Math.min(maxFrames, room) : room
+    for (let time = 0; time < session.duration - 0.0005; time += interval) {
+      addTargetTime(Number(time.toFixed(6)))
+      if (targetTimes.length >= limit) break
+    }
+  }
   if (targetTimes.length > room) targetTimes = targetTimes.slice(0, room)
   if (targetTimes.length === 0) {
-    setStatus(elements, 'No new frames to extract at this interval.')
+    setStatus(elements, 'No new frames to extract with the current settings.')
     return
   }
   let total = targetTimes.length
@@ -1304,6 +1664,8 @@ async function uploadKeptFrames(elements: VideoElements) {
   let total = pending.length
   let uploadedCount = 0
   let duplicateCount = 0
+  let uploadedImageIds: number[] = []
+  let selectedLabels = getSelectedVideoLabels(elements)
   session.uploading = true
   elements.uploadStatus.textContent = 'Uploading 0/' + total.toLocaleString()
   renderGrid(elements)
@@ -1350,6 +1712,12 @@ async function uploadKeptFrames(elements: VideoElements) {
       frame.duplicate = !!json.duplicate
       uploadedCount++
       if (frame.duplicate) duplicateCount++
+      if (
+        typeof json.image_id === 'number' &&
+        !uploadedImageIds.includes(json.image_id)
+      ) {
+        uploadedImageIds.push(json.image_id)
+      }
       if (typeof json.count === 'number') {
         let countElement = document.getElementById('imageCount')
         if (countElement) {
@@ -1361,7 +1729,40 @@ async function uploadKeptFrames(elements: VideoElements) {
       await new Promise(resolve => window.setTimeout(resolve, 0))
     }
     if (state !== session || session.generation !== generation) return
-    let message = 'Uploaded ' + uploadedCount.toLocaleString() + ' frame(s).'
+    let labelSuffix = ''
+    if (selectedLabels.length > 0 && uploadedImageIds.length > 0) {
+      let response = await fetch(
+        '/upload-image/apply-labels?project=' + encodeURIComponent(projectId),
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            image_ids: uploadedImageIds,
+            labels: selectedLabels,
+          }),
+        },
+      )
+      let labelJson = await response.json()
+      if (state !== session || session.generation !== generation) return
+      if (labelJson.error) {
+        let message =
+          'Uploaded ' +
+          uploadedCount.toLocaleString() +
+          ' frame(s), but failed to apply label: ' +
+          labelJson.error
+        setStatus(elements, message, true)
+        elements.uploadStatus.textContent = message
+        return
+      }
+      labelSuffix =
+        ' Labeled ' +
+        uploadedImageIds.length.toLocaleString() +
+        ' frame(s) with ' +
+        selectedLabels.length.toLocaleString() +
+        ' label(s).'
+    }
+    let message =
+      'Uploaded ' + uploadedCount.toLocaleString() + ' frame(s).' + labelSuffix
     if (duplicateCount > 0) {
       message +=
         ' ' + duplicateCount.toLocaleString() + ' duplicate(s) skipped.'
@@ -1394,8 +1795,10 @@ export function initVideoUploadPage() {
   }
   state = createState()
   let elements = queryVideoElements()
+  restoreVideoSettings(elements)
   attachVideoEvents(elements)
   attachUiEvents(elements)
+  updateSampleModeUi(elements, state.sampleMode)
   renderGrid(elements)
   updateVideoUi(elements)
 }

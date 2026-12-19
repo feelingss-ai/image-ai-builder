@@ -1,4 +1,4 @@
-import { count, filter } from 'better-sqlite3-proxy'
+import { count, filter, seedRow } from 'better-sqlite3-proxy'
 import { o } from '../jsx/jsx.js'
 import { ajaxRoute } from '../api-route.js'
 import { Routes } from '../routes.js'
@@ -13,7 +13,7 @@ import {
 } from '../context.js'
 import { IonBackButton } from '../components/ion-back-button.js'
 import { IonButton } from '../components/ion-button.js'
-import { object, string } from 'cast.ts'
+import { array, id, object, string, values } from 'cast.ts'
 import { Link, Redirect } from '../components/router.js'
 import { renderError } from '../components/error.js'
 import { getAuthUser, getAuthUserId } from '../auth/user.js'
@@ -37,9 +37,14 @@ import {
   canEditProject,
   canViewProject,
   getContextProject,
+  getProjectConflictMap,
   requireEditProjectById,
   requireViewProjectById,
+  select_project_label,
 } from '../context/project-context.js'
+import { orderLabelsByHierarchy } from '../label-order.js'
+import { planBatchLabelAnswers } from '../label-cascade.js'
+import { mapArray } from '../components/fragment.js'
 import { NoProjectMessage } from '../components/no-project-message.js'
 import { NoAccessMessage } from '../components/no-access-message.js'
 import { ReadOnlyNotice } from '../components/read-only-notice.js'
@@ -316,6 +321,35 @@ let style = Style(/* css */ `
   height: auto;
   max-height: 60vh;
   object-fit: contain;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+#UploadImage #videoCanvas:focus-visible {
+  outline: 0.125rem solid #2563eb;
+  outline-offset: -0.125rem;
+}
+#UploadImage .video-play-overlay {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 999rem;
+  background: rgba(0, 0, 0, 0.45);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  opacity: 0.75;
+  transition: opacity 0.2s ease;
+}
+#UploadImage .video-play-overlay.playing {
+  opacity: 0.3;
+}
+#UploadImage .video-play-overlay ion-icon {
+  font-size: 1.5rem;
 }
 #UploadImage .video-readout {
   display: flex;
@@ -325,6 +359,23 @@ let style = Style(/* css */ `
   margin-top: 0.5rem;
   font-size: 0.9rem;
   font-variant-numeric: tabular-nums;
+}
+#UploadImage .video-step-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-left: auto;
+  font-size: 0.85rem;
+  color: #475467;
+}
+#UploadImage #videoStepSelect {
+  min-height: 2.25rem;
+  padding: 0.25rem 0.5rem;
+  border-radius: 0.5rem;
+  border: 0.0625rem solid #d0d5dd;
+  background: #ffffff;
+  color: #101828;
+  font-size: 0.9rem;
 }
 #UploadImage #videoTime {
   font-weight: 600;
@@ -376,12 +427,61 @@ let style = Style(/* css */ `
   padding: 0.4rem 0.35rem;
   white-space: nowrap;
 }
+#UploadImage .video-sample-mode {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  margin-top: 0.75rem;
+  max-width: 24rem;
+  border-radius: 0.5rem;
+  background: #eef1f5;
+}
+#UploadImage .video-sample-mode-btn {
+  flex: 1;
+  min-height: 2.75rem;
+  padding: 0.35rem 0.5rem;
+  border: 0;
+  border-radius: 0.375rem;
+  background: transparent;
+  color: #475467;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+#UploadImage .video-sample-mode-btn.active {
+  background: #ffffff;
+  color: #2563eb;
+  box-shadow: 0 0.0625rem 0.1875rem rgba(0, 0, 0, 0.15);
+}
+#UploadImage .video-sample-mode-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
 #UploadImage .video-sample-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+#UploadImage .video-sample-fields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.5rem;
-  margin-top: 0.75rem;
   align-items: end;
+  min-width: 0;
+}
+#UploadImage .video-sample-fields[data-mode="even"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+#UploadImage .video-sample-actions {
+  display: flex;
+  gap: 0.5rem;
+  min-width: 0;
+}
+#UploadImage .video-sample-actions .video-btn {
+  flex: 1 1 0;
+  min-width: 0;
 }
 #UploadImage .video-field {
   display: flex;
@@ -391,7 +491,8 @@ let style = Style(/* css */ `
   font-size: 0.8rem;
   color: #475467;
 }
-#UploadImage .video-field input {
+#UploadImage .video-field input,
+#UploadImage .video-field select {
   width: 100%;
   min-height: 2.75rem;
   box-sizing: border-box;
@@ -417,9 +518,6 @@ let style = Style(/* css */ `
   font-weight: 600;
   cursor: pointer;
   touch-action: manipulation;
-}
-#UploadImage #videoCancelBtn {
-  grid-column: 1 / -1;
 }
 #UploadImage .video-btn:disabled {
   opacity: 0.5;
@@ -509,6 +607,118 @@ let style = Style(/* css */ `
   font-size: 0.85rem;
   color: #667085;
 }
+#UploadImage .video-batch-labels {
+  margin-top: 1rem;
+  padding: 0.5rem 0.75rem;
+  border: 0.0625rem solid #e4e7ec;
+  border-radius: 0.5rem;
+  background: #ffffff;
+}
+#UploadImage .video-batch-labels > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 2.25rem;
+  cursor: pointer;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #1d2939;
+  list-style: none;
+}
+#UploadImage .video-batch-labels > summary::-webkit-details-marker {
+  display: none;
+}
+#UploadImage .video-batch-labels > summary::before {
+  content: '▸';
+  flex: 0 0 auto;
+  color: #667085;
+}
+#UploadImage .video-batch-labels[open] > summary::before {
+  content: '▾';
+}
+#UploadImage .video-batch-summary {
+  margin-left: auto;
+  font-size: 0.8rem;
+  font-weight: 400;
+  color: #667085;
+  white-space: nowrap;
+}
+#UploadImage .video-batch-label-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+#UploadImage .video-batch-label-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem 0.5rem;
+  min-width: 0;
+  box-sizing: border-box;
+}
+#UploadImage .video-batch-label-row--child {
+  margin-inline-start: min(
+    calc(0.5rem + var(--label-depth, 1) * 0.75rem),
+    2.5rem
+  );
+  padding-inline-start: 0.5rem;
+  border-inline-start: 0.1875rem solid #2563eb;
+}
+#UploadImage .video-batch-label-row--disabled {
+  opacity: 0.55;
+}
+#UploadImage .video-batch-label-row--disabled .video-batch-option {
+  opacity: 1;
+  cursor: not-allowed;
+}
+#UploadImage .video-batch-label-title {
+  flex: 1 1 8rem;
+  min-width: 0;
+  font-size: 0.85rem;
+  line-height: 1.35;
+  color: #344054;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+#UploadImage .video-batch-segment {
+  display: inline-grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.125rem;
+  padding: 0.125rem;
+  border-radius: 0.375rem;
+  background: #eef1f5;
+  flex: 0 0 auto;
+}
+#UploadImage .video-batch-option {
+  min-width: 2.75rem;
+  min-height: 2.25rem;
+  padding: 0.25rem 0.5rem;
+  border: 0;
+  border-radius: 0.25rem;
+  background: transparent;
+  color: #475467;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+#UploadImage .video-batch-option.active {
+  background: #ffffff;
+  color: #2563eb;
+  box-shadow: 0 0.0625rem 0.1875rem rgba(0, 0, 0, 0.15);
+}
+#UploadImage .video-batch-option:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+#UploadImage .video-batch-empty {
+  margin: 0.5rem 0 0;
+  font-size: 0.85rem;
+  color: #667085;
+}
 #UploadImage .video-import-row {
   display: flex;
   flex-wrap: wrap;
@@ -546,10 +756,12 @@ let style = Style(/* css */ `
 }
 @media (min-width: 40rem) {
   #UploadImage .video-sample-row {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    flex-direction: row;
+    align-items: end;
   }
-  #UploadImage #videoCancelBtn {
-    grid-column: auto;
+  #UploadImage .video-sample-fields,
+  #UploadImage .video-sample-actions {
+    flex: 1 1 0;
   }
 }
 `)
@@ -828,6 +1040,89 @@ function Main(attrs: {}, context: DynamicContext) {
 
   let params = new URLSearchParams(context.routerMatch?.search || '')
   let layout = params.get('layout') === 'single' ? 'single' : 'multi'
+  let sampleModeLabels = {
+    intervalWithMax: Locale(
+      {
+        en: 'Every {interval}s · max {max}',
+        zh_hk: '每 {interval} 秒 · 最多 {max}',
+        zh_cn: '每 {interval} 秒 · 最多 {max}',
+      },
+      context,
+    ),
+    interval: Locale(
+      {
+        en: 'Every {interval}s',
+        zh_hk: '每 {interval} 秒',
+        zh_cn: '每 {interval} 秒',
+      },
+      context,
+    ),
+    even: Locale(
+      {
+        en: 'Evenly {count} frames',
+        zh_hk: '均勻 {count} 幀',
+        zh_cn: '均匀 {count} 帧',
+      },
+      context,
+    ),
+  }
+  let stepIntervalTemplate = Locale(
+    {
+      en: 'Same as interval ({interval}s)',
+      zh_hk: '跟隨間隔 ({interval} 秒)',
+      zh_cn: '跟随间隔 ({interval} 秒)',
+    },
+    context,
+  )
+  let intervalDefaultLabel = sampleModeLabels.intervalWithMax
+    .replace('{interval}', '1')
+    .replace('{max}', '20')
+  let evenDefaultLabel = sampleModeLabels.even.replace('{count}', '20')
+  let intervalDefaultStepLabel = stepIntervalTemplate.replace('{interval}', '1')
+  let orderedLabels = orderLabelsByHierarchy(
+    select_project_label.all({ project_id }),
+  )
+  let videoLabels = orderedLabels.map(({ label, depth }) => ({
+    id: label.id!,
+    title: label.title,
+    depth,
+  }))
+  let labelDeps: Record<string, number | null> = {}
+  for (let { label } of orderedLabels) {
+    if (label.id != null) {
+      labelDeps[String(label.id)] = label.dependency_id ?? null
+    }
+  }
+  let labelConflicts = getProjectConflictMap(project_id)
+  let labelSectionTexts = {
+    heading: Locale(
+      {
+        en: 'Label all uploaded frames',
+        zh_hk: '為所有已上傳影格設定標籤',
+        zh_cn: '为所有已上传帧设置标签',
+      },
+      context,
+    ),
+    summaryNone: Locale(
+      { en: 'All skipped', zh_hk: '全部略過', zh_cn: '全部跳过' },
+      context,
+    ),
+    summarySelected: Locale(
+      { en: '{count} selected', zh_hk: '已選 {count}', zh_cn: '已选 {count}' },
+      context,
+    ),
+    skip: Locale({ en: 'Skip', zh_hk: '略過', zh_cn: '跳过' }, context),
+    yes: Locale({ en: 'Yes', zh_hk: '是', zh_cn: '是' }, context),
+    no: Locale({ en: 'No', zh_hk: '否', zh_cn: '否' }, context),
+    noLabels: Locale(
+      {
+        en: 'No labels yet. Add labels in Manage Labels first.',
+        zh_hk: '尚無標籤。請先在「管理標籤」新增標籤。',
+        zh_cn: '尚无标签。请先在「管理标签」中添加标签。',
+      },
+      context,
+    ),
+  }
 
   return (
     <>
@@ -990,7 +1285,21 @@ function Main(attrs: {}, context: DynamicContext) {
               preload="metadata"
               aria-hidden="true"
             ></video>
-            <canvas id="videoCanvas" width="320" height="180"></canvas>
+            <canvas
+              id="videoCanvas"
+              width="320"
+              height="180"
+              tabindex="0"
+              role="button"
+              aria-label="Play video"
+            ></canvas>
+            <div
+              class="video-play-overlay"
+              id="videoPlayOverlay"
+              aria-hidden="true"
+            >
+              <ion-icon id="videoPlayOverlayIcon" name="play"></ion-icon>
+            </div>
           </div>
           <div class="video-readout">
             <span id="videoTime">0:00.000</span>
@@ -1001,6 +1310,26 @@ function Main(attrs: {}, context: DynamicContext) {
               fps –
             </span>
             <span id="videoMeta" class="video-muted"></span>
+            <div class="video-step-field">
+              <span>Step</span>
+              <select id="videoStepSelect" aria-label="Prev and Next step size">
+                <option value="frame">1 frame</option>
+                <option value="0.1s">0.1s</option>
+                <option value="0.3s">0.3s</option>
+                <option value="0.5s">0.5s</option>
+                <option value="1s">1s</option>
+                <option value="2s">2s</option>
+                <option value="3s">3s</option>
+                <option value="5s">5s</option>
+                <option
+                  value="interval"
+                  id="videoStepIntervalOption"
+                  data-template={stepIntervalTemplate}
+                >
+                  {intervalDefaultStepLabel}
+                </option>
+              </select>
+            </div>
           </div>
           <div class="video-slider-wrap">
             <input
@@ -1018,36 +1347,6 @@ function Main(attrs: {}, context: DynamicContext) {
             <button type="button" class="video-btn" id="videoPrevBtn">
               ‹ Prev
             </button>
-            <button type="button" class="video-btn" id="videoPlayBtn">
-              Play
-            </button>
-            <button type="button" class="video-btn" id="videoNextBtn">
-              Next ›
-            </button>
-          </div>
-          <div class="video-sample-row">
-            <label class="video-field">
-              <span>Every (seconds)</span>
-              <input
-                id="videoIntervalInput"
-                type="number"
-                min="0.1"
-                step="0.1"
-                value="1"
-                inputmode="decimal"
-              />
-            </label>
-            <label class="video-field">
-              <span>Max frames</span>
-              <input
-                id="videoMaxFramesInput"
-                type="number"
-                min="1"
-                step="1"
-                value="20"
-                inputmode="numeric"
-              />
-            </label>
             <button
               type="button"
               class="video-btn video-btn-primary"
@@ -1055,12 +1354,101 @@ function Main(attrs: {}, context: DynamicContext) {
             >
               Mark Frame
             </button>
-            <button type="button" class="video-btn" id="videoExtractBtn">
-              Extract Frames
+            <button type="button" class="video-btn" id="videoNextBtn">
+              Next ›
             </button>
-            <button type="button" class="video-btn" id="videoCancelBtn" hidden>
-              Cancel
+          </div>
+          <div
+            class="video-sample-mode"
+            role="radiogroup"
+            aria-label="Auto-sample mode"
+          >
+            <button
+              type="button"
+              class="video-sample-mode-btn active"
+              id="videoModeIntervalBtn"
+              role="radio"
+              aria-checked="true"
+              data-mode="interval"
+              data-template={sampleModeLabels.interval}
+              data-template-with-max={sampleModeLabels.intervalWithMax}
+            >
+              {intervalDefaultLabel}
             </button>
+            <button
+              type="button"
+              class="video-sample-mode-btn"
+              id="videoModeEvenBtn"
+              role="radio"
+              aria-checked="false"
+              data-mode="even"
+              data-template={sampleModeLabels.even}
+            >
+              {evenDefaultLabel}
+            </button>
+          </div>
+          <div
+            class="video-sample-row"
+            id="videoSampleRow"
+            data-mode="interval"
+          >
+            <div
+              class="video-sample-fields"
+              id="videoSampleFields"
+              data-mode="interval"
+            >
+              <label class="video-field" id="videoIntervalField">
+                <span>Every (seconds)</span>
+                <input
+                  id="videoIntervalInput"
+                  type="number"
+                  min="0.1"
+                  step="0.1"
+                  value="1"
+                  inputmode="decimal"
+                />
+              </label>
+              <label class="video-field" id="videoMaxFramesField">
+                <span>Max frames</span>
+                <input
+                  id="videoMaxFramesInput"
+                  type="number"
+                  min="1"
+                  step="1"
+                  value="20"
+                  inputmode="numeric"
+                />
+              </label>
+              <label class="video-field" id="videoEvenCountField" hidden>
+                <span>Frame count</span>
+                <input
+                  id="videoEvenCountInput"
+                  type="number"
+                  min="1"
+                  max="100"
+                  step="1"
+                  value="20"
+                  inputmode="numeric"
+                />
+              </label>
+            </div>
+            <div class="video-sample-actions">
+              <button
+                type="button"
+                class="video-btn video-btn-primary"
+                id="videoExtractBtn"
+              >
+                Extract Frames
+              </button>
+              <button
+                type="button"
+                class="video-btn"
+                id="videoCancelBtn"
+                hidden
+              >
+                Cancel
+              </button>
+            </div>
           </div>
           <div id="videoProgress" class="video-progress" hidden></div>
           <div class="video-kept-header">
@@ -1080,6 +1468,81 @@ function Main(attrs: {}, context: DynamicContext) {
           <div id="videoEmptyHint" class="video-empty-hint">
             No frames kept yet. Use Mark Frame or Extract Frames.
           </div>
+          <details class="video-batch-labels" open>
+            <summary>
+              <span>{labelSectionTexts.heading}</span>
+              <span
+                id="videoLabelSummary"
+                class="video-batch-summary"
+                data-none-template={labelSectionTexts.summaryNone}
+                data-selected-template={labelSectionTexts.summarySelected}
+              >
+                {labelSectionTexts.summaryNone}
+              </span>
+            </summary>
+            <div
+              id="videoLabelList"
+              class="video-batch-label-list"
+              data-label-deps={JSON.stringify(labelDeps)}
+              data-label-conflicts={JSON.stringify(labelConflicts)}
+            >
+              {videoLabels.length === 0 ? (
+                <p class="video-batch-empty">{labelSectionTexts.noLabels}</p>
+              ) : (
+                mapArray(videoLabels, label => (
+                  <div
+                    class={
+                      label.depth > 0
+                        ? 'video-batch-label-row video-batch-label-row--child'
+                        : 'video-batch-label-row'
+                    }
+                    data-label-id={label.id}
+                    data-value=""
+                    style={
+                      label.depth > 0
+                        ? `--label-depth: ${label.depth}`
+                        : undefined
+                    }
+                  >
+                    <span class="video-batch-label-title">{label.title}</span>
+                    <div
+                      class="video-batch-segment"
+                      role="radiogroup"
+                      aria-label={label.title}
+                    >
+                      <button
+                        type="button"
+                        class="video-batch-option active"
+                        data-value=""
+                        role="radio"
+                        aria-checked="true"
+                      >
+                        {labelSectionTexts.skip}
+                      </button>
+                      <button
+                        type="button"
+                        class="video-batch-option"
+                        data-value="yes"
+                        role="radio"
+                        aria-checked="false"
+                      >
+                        {labelSectionTexts.yes}
+                      </button>
+                      <button
+                        type="button"
+                        class="video-batch-option"
+                        data-value="no"
+                        role="radio"
+                        aria-checked="false"
+                      >
+                        {labelSectionTexts.no}
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </details>
           <div class="video-import-row">
             <button
               type="button"
@@ -1448,6 +1911,50 @@ async function RemoveAllImages(context: ExpressContext) {
   }
 }
 
+let applyLabelsParser = object({
+  image_ids: array(id()),
+  labels: array(
+    object({
+      label_id: id(),
+      answer: values([0, 1] as const),
+    }),
+  ),
+})
+
+async function ApplyLabels(context: ExpressContext) {
+  try {
+    let user = getAuthUser(context)
+    let user_id = getAuthUserId(context)
+    if (!user || !user_id) throw 'not login'
+    let project = getContextProject(context)
+    if (!project) throw 'missing project id in url'
+    let project_id = project.id!
+    requireEditProjectById(user, project_id)
+    let body = getContextFormBody(context)
+    let input = applyLabelsParser.parse(body)
+    let planned = planBatchLabelAnswers({
+      labels: filter(proxy.label, { project_id }).map(label => ({
+        id: label.id!,
+        dependency_id: label.dependency_id ?? null,
+      })),
+      conflictMap: getProjectConflictMap(project_id),
+      requests: input.labels,
+    })
+    for (let image_id of input.image_ids) {
+      let image = proxy.image[image_id]
+      if (!image || image.project_id !== project_id) {
+        throw 'image not found'
+      }
+      for (let { label_id, answer } of planned) {
+        seedRow(proxy.image_label, { image_id, label_id, user_id }, { answer })
+      }
+    }
+    return { ok: true }
+  } catch (error) {
+    return { error: String(error) }
+  }
+}
+
 let routes = {
   '/upload-image': {
     title: <ProjectPageTitle t={pageTitle} />,
@@ -1469,6 +1976,10 @@ let routes = {
   '/upload-image/list': ajaxRoute({
     description: 'list images in project (for virtual scroll)',
     api: ListImages,
+  }),
+  '/upload-image/apply-labels': ajaxRoute({
+    description: 'apply labels to uploaded video frames',
+    api: ApplyLabels,
   }),
 } satisfies Routes
 

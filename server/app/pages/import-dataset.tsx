@@ -28,6 +28,8 @@ import { NoProjectMessage } from '../components/no-project-message.js'
 import { NoAccessMessage } from '../components/no-access-message.js'
 import { ReadOnlyNotice } from '../components/read-only-notice.js'
 import { array, id, object, string, values } from 'cast.ts'
+import { orderLabelsByHierarchy } from '../label-order.js'
+import { planBatchLabelAnswers } from '../label-cascade.js'
 
 let pageTitle = (
   <Locale en="Import Dataset" zh_hk="匯入數據集" zh_cn="导入数据集" />
@@ -37,20 +39,73 @@ let style = Style(/* css */ `
 #ImportDataset .batch-labels {
   margin-top: 1.5rem;
 }
+#ImportDataset [hidden] {
+  display: none !important;
+}
 #ImportDataset .label-row {
   display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 0.5rem;
-  margin-bottom: 1rem;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem 0.5rem;
+  margin-bottom: 0.5rem;
+  min-width: 0;
+  box-sizing: border-box;
+}
+#ImportDataset .label-row--child {
+  margin-inline-start: min(
+    calc(0.5rem + var(--label-depth, 1) * 0.75rem),
+    2.5rem
+  );
+  padding-inline-start: 0.5rem;
+  border-inline-start: 0.1875rem solid #2563eb;
+}
+#ImportDataset .batch-label-row--disabled {
+  opacity: 0.55;
+}
+#ImportDataset .batch-label-row--disabled .batch-label-option {
+  opacity: 1;
+  cursor: not-allowed;
 }
 #ImportDataset .label-row--title {
-  font-weight: 500;
+  flex: 1 1 8rem;
+  min-width: 0;
+  font-size: 0.85rem;
+  line-height: 1.35;
+  color: #344054;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
-#ImportDataset .label-row ion-segment {
+#ImportDataset .batch-label-segment {
+  display: inline-grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.125rem;
+  padding: 0.125rem;
+  border-radius: 0.375rem;
+  background: #eef1f5;
   flex: 0 0 auto;
-  width: 100%;
-  max-width: 20rem;
+}
+#ImportDataset .batch-label-option {
+  min-width: 2.75rem;
+  min-height: 2.25rem;
+  padding: 0.25rem 0.5rem;
+  border: 0;
+  border-radius: 0.25rem;
+  background: transparent;
+  color: #475467;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+#ImportDataset .batch-label-option.active {
+  background: #ffffff;
+  color: #2563eb;
+  box-shadow: 0 0.0625rem 0.1875rem rgba(0, 0, 0, 0.15);
+}
+#ImportDataset .batch-label-option:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 `)
 
@@ -81,8 +136,10 @@ function getBatchDependentsMap() {
 function getAncestors(labelId) {
   var deps = window.batchLabelDeps;
   var out = [];
+  var visited = {};
   var cur = deps[labelId] != null ? (typeof deps[labelId] === 'number' ? deps[labelId] : parseInt(deps[labelId], 10)) : null;
-  while (cur) {
+  while (cur && !visited[cur]) {
+    visited[cur] = true;
     out.push(cur);
     cur = deps[cur] != null ? (typeof deps[cur] === 'number' ? deps[cur] : parseInt(deps[cur], 10)) : null;
   }
@@ -96,45 +153,76 @@ function getDescendants(labelId, map) {
   }
   return out;
 }
+function setBatchLabelRowValue(row, value) {
+  row.dataset.value = value;
+  var buttons = row.querySelectorAll('.batch-label-option');
+  for (var i = 0; i < buttons.length; i++) {
+    var button = buttons[i];
+    var active = (button.dataset.value || '') === value;
+    button.classList.toggle('active', active);
+    button.setAttribute('aria-checked', active ? 'true' : 'false');
+  }
+}
+function updateBatchLabelState() {
+  document.querySelectorAll('.batch-label-row').forEach(function(row) {
+    var labelIdStr = row.dataset.labelId;
+    if (!labelIdStr) return;
+    var ancestors = getAncestors(labelIdStr);
+    var disabledByParentNo = false;
+    for (var i = 0; i < ancestors.length; i++) {
+      var parentRow = document.querySelector('.batch-label-row[data-label-id="' + ancestors[i] + '"]');
+      if (parentRow && parentRow.dataset.value === 'no') {
+        disabledByParentNo = true;
+        break;
+      }
+    }
+    row.hidden = false;
+    row.classList.toggle('batch-label-row--disabled', disabledByParentNo);
+    if (disabledByParentNo) {
+      row.setAttribute('aria-disabled', 'true');
+      if ((row.dataset.value || '') !== '') setBatchLabelRowValue(row, '');
+    } else {
+      row.removeAttribute('aria-disabled');
+    }
+    var buttons = row.querySelectorAll('.batch-label-option');
+    for (var j = 0; j < buttons.length; j++) {
+      buttons[j].disabled = disabledByParentNo;
+    }
+  });
+}
 function setupBatchLabelDepsCascade() {
   var dependentsMap = getBatchDependentsMap();
-  document.addEventListener('ionChange', function(e) {
-    var segment = e.target;
-    if (!segment || segment.tagName !== 'ION-SEGMENT') return;
-    var row = segment.closest('.batch-label-row');
+  updateBatchLabelState();
+  document.addEventListener('click', function(e) {
+    var button = e.target && e.target.closest ? e.target.closest('.batch-label-option') : null;
+    if (!button || button.disabled) return;
+    var row = button.closest('.batch-label-row');
     if (!row) return;
     var labelIdStr = row.dataset.labelId;
     if (!labelIdStr) return;
     var labelId = parseInt(labelIdStr, 10);
-    var value = segment.value;
+    var value = button.dataset.value || '';
     if (value === 'yes') {
       var ancestors = getAncestors(labelIdStr);
       for (var i = 0; i < ancestors.length; i++) {
         var row2 = document.querySelector('.batch-label-row[data-label-id="' + ancestors[i] + '"]');
-        if (row2) {
-          var seg2 = row2.querySelector('ion-segment');
-          if (seg2) seg2.value = 'yes';
-        }
+        if (row2) setBatchLabelRowValue(row2, 'yes');
       }
       // conflicting labels cannot also be yes — force them to no
       var conflicts = (window.labelConflicts || {})[labelIdStr] || [];
       for (var k = 0; k < conflicts.length; k++) {
         var rowC = document.querySelector('.batch-label-row[data-label-id="' + conflicts[k] + '"]');
-        if (rowC) {
-          var segC = rowC.querySelector('ion-segment');
-          if (segC) segC.value = 'no';
-        }
+        if (rowC) setBatchLabelRowValue(rowC, 'no');
       }
     } else if (value === 'no') {
       var descendants = getDescendants(labelId, dependentsMap);
       for (var j = 0; j < descendants.length; j++) {
         var row3 = document.querySelector('.batch-label-row[data-label-id="' + descendants[j] + '"]');
-        if (row3) {
-          var seg3 = row3.querySelector('ion-segment');
-          if (seg3) seg3.value = 'no';
-        }
+        if (row3) setBatchLabelRowValue(row3, '');
       }
     }
+    setBatchLabelRowValue(row, value);
+    updateBatchLabelState();
   });
 }
 if (document.readyState === 'loading') {
@@ -209,8 +297,7 @@ function getBatchLabelValues() {
   let labels = []
   document.querySelectorAll('.batch-label-row').forEach(row => {
     let labelId = row.dataset.labelId
-    let segment = row.querySelector('ion-segment')
-    let value = segment && segment.value !== undefined ? segment.value : ''
+    let value = row.dataset.value || ''
     if (value === 'yes' || value === 'no') {
       labels.push({ label_id: parseInt(labelId, 10), answer: value === 'yes' ? 1 : 0 })
     }
@@ -293,21 +380,20 @@ function Main(attrs: {}, context: DynamicContext) {
     )
   }
   let labels = filter(proxy.label, { project_id })
-  let sortedLabels = [...labels].sort(
-    (a, b) => (a.display_order ?? 999999) - (b.display_order ?? 999999),
-  )
+  let orderedLabels = orderLabelsByHierarchy(labels)
   let labelDeps: Record<string, number | null> = {}
-  for (let l of sortedLabels) {
-    if (l.id != null) labelDeps[String(l.id)] = l.dependency_id ?? null
+  for (let { label } of orderedLabels) {
+    if (label.id != null)
+      labelDeps[String(label.id)] = label.dependency_id ?? null
   }
   return (
     <>
-      {sortedLabels.length > 0 && (
+      {orderedLabels.length > 0 && (
         <script>
           {'window.batchLabelDeps = ' + JSON.stringify(labelDeps)}
         </script>
       )}
-      {sortedLabels.length > 0 && (
+      {orderedLabels.length > 0 && (
         <script>
           {'window.labelConflicts = ' +
             JSON.stringify(getProjectConflictMap(project_id))}
@@ -346,7 +432,7 @@ function Main(attrs: {}, context: DynamicContext) {
               zh_cn="为每个标签选择「是」或「否」（应用于本批全部图片）"
             />
           </h3>
-          {sortedLabels.length === 0 ? (
+          {orderedLabels.length === 0 ? (
             <p class="ion-text-secondary">
               <Locale
                 en="No labels yet. Add labels in Manage Labels first."
@@ -355,26 +441,51 @@ function Main(attrs: {}, context: DynamicContext) {
               />
             </p>
           ) : (
-            mapArray(sortedLabels, label => (
-              <div class="label-row batch-label-row" data-label-id={label.id}>
+            mapArray(orderedLabels, ({ label, depth }) => (
+              <div
+                class={
+                  depth > 0
+                    ? 'label-row batch-label-row label-row--child'
+                    : 'label-row batch-label-row'
+                }
+                data-label-id={label.id}
+                data-value=""
+                style={depth > 0 ? `--label-depth: ${depth}` : undefined}
+              >
                 <span class="label-row--title">{label.title}</span>
-                <ion-segment name={'batch-label-' + label.id} value="">
-                  <ion-segment-button value="">
-                    <ion-label>
-                      <Locale en="Skip" zh_hk="略過" zh_cn="跳过" />
-                    </ion-label>
-                  </ion-segment-button>
-                  <ion-segment-button value="yes">
-                    <ion-label>
-                      <Locale en="Yes" zh_hk="是" zh_cn="是" />
-                    </ion-label>
-                  </ion-segment-button>
-                  <ion-segment-button value="no">
-                    <ion-label>
-                      <Locale en="No" zh_hk="否" zh_cn="否" />
-                    </ion-label>
-                  </ion-segment-button>
-                </ion-segment>
+                <div
+                  class="batch-label-segment"
+                  role="radiogroup"
+                  aria-label={label.title}
+                >
+                  <button
+                    type="button"
+                    class="batch-label-option active"
+                    data-value=""
+                    role="radio"
+                    aria-checked="true"
+                  >
+                    <Locale en="Skip" zh_hk="略過" zh_cn="跳过" />
+                  </button>
+                  <button
+                    type="button"
+                    class="batch-label-option"
+                    data-value="yes"
+                    role="radio"
+                    aria-checked="false"
+                  >
+                    <Locale en="Yes" zh_hk="是" zh_cn="是" />
+                  </button>
+                  <button
+                    type="button"
+                    class="batch-label-option"
+                    data-value="no"
+                    role="radio"
+                    aria-checked="false"
+                  >
+                    <Locale en="No" zh_hk="否" zh_cn="否" />
+                  </button>
+                </div>
               </div>
             ))
           )}
@@ -417,14 +528,19 @@ async function ApplyLabels(context: ExpressContext) {
     let project_id = project.id!
     let body = getContextFormBody(context)
     let input = applyLabelsParser.parse(body)
+    let planned = planBatchLabelAnswers({
+      labels: filter(proxy.label, { project_id }).map(label => ({
+        id: label.id!,
+        dependency_id: label.dependency_id ?? null,
+      })),
+      conflictMap: getProjectConflictMap(project_id),
+      requests: input.labels,
+    })
     for (let image_id of input.image_ids) {
       let image = proxy.image[image_id]
       if (!image || image.project_id !== project_id)
         throw new Error('image not found')
-      for (let { label_id, answer } of input.labels) {
-        let label = proxy.label[label_id]
-        if (!label || label.project_id !== project_id)
-          throw new Error('label not found')
+      for (let { label_id, answer } of planned) {
         seedRow(proxy.image_label, { image_id, label_id, user_id }, { answer })
       }
     }
