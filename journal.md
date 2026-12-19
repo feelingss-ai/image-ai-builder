@@ -165,3 +165,9 @@ Changed `server/app/pages/annotate-image.tsx` `pageTitle` from Annotate Image to
 Type: event
 
 In commit `e7ef5bc`, changed `pageTitle` in `server/app/pages/annotate-image.tsx` from `Mark Images` to `Label Images` (localized strings kept as zh-HK `標記圖片`, zh-CN `标记图片`; route `/annotate-image` and IDs unchanged). Verified 390px iframe at `/annotate-image?project=2`: document/header title `Label Images - dog pose`, back button right 40.9 vs title content left 48 (no overlap), not ellipsized, no horizontal overflow; prettier and build:server passed.
+
+## [2026-12-19 10:31] #29 — Share project popup links to dataset page
+
+Type: event
+
+In commit `95441fc` (branch `share-dataset-link`, preview on `:8105`), added `#share-view-dataset-button` (outline `globe-outline` icon, localized en `View Dataset` / zh-HK `查看數據集` / zh-CN `查看数据集`) to `#shareProjectModal` in `server/app/pages/app-project.tsx`, placed beside `Copy Link` in `.share-project-actions`; `open_share_project_dataset()` navigates normally to `/dataset?project=<id>` using the modal's `dataset.project_id`. Verified in Playwright as `alice` on project 25: modal shows the button, click lands on `/dataset?project=25` with the modal gone and 0 console errors; zh-HK/zh-CN labels correct; 390px iframe fits the button (right 347.2 within 390) with no horizontal overflow. Pre-existing prettier drift elsewhere in the file was left untouched; `npm run build:server` passed.
