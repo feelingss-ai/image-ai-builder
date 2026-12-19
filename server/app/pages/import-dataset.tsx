@@ -43,10 +43,11 @@ let style = Style(/* css */ `
 }
 #ImportDataset .label-row {
   display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 0.5rem;
-  margin-bottom: 1rem;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem 0.5rem;
+  margin-bottom: 0.5rem;
   min-width: 0;
   box-sizing: border-box;
 }
@@ -59,20 +60,44 @@ let style = Style(/* css */ `
   border-inline-start: 0.1875rem solid #2563eb;
 }
 #ImportDataset .label-row--title {
-  display: block;
+  flex: 1 1 8rem;
   min-width: 0;
-  max-width: 100%;
-  font-weight: 500;
+  font-size: 0.85rem;
   line-height: 1.35;
+  color: #344054;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-#ImportDataset .label-row ion-segment {
+#ImportDataset .batch-label-segment {
+  display: inline-grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.125rem;
+  padding: 0.125rem;
+  border-radius: 0.375rem;
+  background: #eef1f5;
   flex: 0 0 auto;
-  width: 100%;
-  max-width: 20rem;
-  min-width: 0;
-  box-sizing: border-box;
+}
+#ImportDataset .batch-label-option {
+  min-width: 2.75rem;
+  min-height: 2.25rem;
+  padding: 0.25rem 0.5rem;
+  border: 0;
+  border-radius: 0.25rem;
+  background: transparent;
+  color: #475467;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+#ImportDataset .batch-label-option.active {
+  background: #ffffff;
+  color: #2563eb;
+  box-shadow: 0 0.0625rem 0.1875rem rgba(0, 0, 0, 0.15);
+}
+#ImportDataset .batch-label-option:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 `)
 
@@ -120,6 +145,16 @@ function getDescendants(labelId, map) {
   }
   return out;
 }
+function setBatchLabelRowValue(row, value) {
+  row.dataset.value = value;
+  var buttons = row.querySelectorAll('.batch-label-option');
+  for (var i = 0; i < buttons.length; i++) {
+    var button = buttons[i];
+    var active = (button.dataset.value || '') === value;
+    button.classList.toggle('active', active);
+    button.setAttribute('aria-checked', active ? 'true' : 'false');
+  }
+}
 function updateBatchChildVisibility() {
   document.querySelectorAll('.batch-label-row').forEach(function(row) {
     var labelIdStr = row.dataset.labelId;
@@ -128,18 +163,14 @@ function updateBatchChildVisibility() {
     var hiddenByParentNo = false;
     for (var i = 0; i < ancestors.length; i++) {
       var parentRow = document.querySelector('.batch-label-row[data-label-id="' + ancestors[i] + '"]');
-      if (parentRow) {
-        var parentSeg = parentRow.querySelector('ion-segment');
-        if (parentSeg && parentSeg.value === 'no') {
-          hiddenByParentNo = true;
-          break;
-        }
+      if (parentRow && parentRow.dataset.value === 'no') {
+        hiddenByParentNo = true;
+        break;
       }
     }
     if (hiddenByParentNo) {
       row.hidden = true;
-      var ownSeg = row.querySelector('ion-segment');
-      if (ownSeg && ownSeg.value !== '') ownSeg.value = '';
+      if ((row.dataset.value || '') !== '') setBatchLabelRowValue(row, '');
     } else {
       row.hidden = false;
     }
@@ -148,43 +179,35 @@ function updateBatchChildVisibility() {
 function setupBatchLabelDepsCascade() {
   var dependentsMap = getBatchDependentsMap();
   updateBatchChildVisibility();
-  document.addEventListener('ionChange', function(e) {
-    var segment = e.target;
-    if (!segment || segment.tagName !== 'ION-SEGMENT') return;
-    var row = segment.closest('.batch-label-row');
+  document.addEventListener('click', function(e) {
+    var button = e.target && e.target.closest ? e.target.closest('.batch-label-option') : null;
+    if (!button || button.disabled) return;
+    var row = button.closest('.batch-label-row');
     if (!row) return;
     var labelIdStr = row.dataset.labelId;
     if (!labelIdStr) return;
     var labelId = parseInt(labelIdStr, 10);
-    var value = segment.value;
+    var value = button.dataset.value || '';
     if (value === 'yes') {
       var ancestors = getAncestors(labelIdStr);
       for (var i = 0; i < ancestors.length; i++) {
         var row2 = document.querySelector('.batch-label-row[data-label-id="' + ancestors[i] + '"]');
-        if (row2) {
-          var seg2 = row2.querySelector('ion-segment');
-          if (seg2) seg2.value = 'yes';
-        }
+        if (row2) setBatchLabelRowValue(row2, 'yes');
       }
       // conflicting labels cannot also be yes — force them to no
       var conflicts = (window.labelConflicts || {})[labelIdStr] || [];
       for (var k = 0; k < conflicts.length; k++) {
         var rowC = document.querySelector('.batch-label-row[data-label-id="' + conflicts[k] + '"]');
-        if (rowC) {
-          var segC = rowC.querySelector('ion-segment');
-          if (segC) segC.value = 'no';
-        }
+        if (rowC) setBatchLabelRowValue(rowC, 'no');
       }
     } else if (value === 'no') {
       var descendants = getDescendants(labelId, dependentsMap);
       for (var j = 0; j < descendants.length; j++) {
         var row3 = document.querySelector('.batch-label-row[data-label-id="' + descendants[j] + '"]');
-        if (row3) {
-          var seg3 = row3.querySelector('ion-segment');
-          if (seg3) seg3.value = '';
-        }
+        if (row3) setBatchLabelRowValue(row3, '');
       }
     }
+    setBatchLabelRowValue(row, value);
     updateBatchChildVisibility();
   });
 }
@@ -260,8 +283,7 @@ function getBatchLabelValues() {
   let labels = []
   document.querySelectorAll('.batch-label-row').forEach(row => {
     let labelId = row.dataset.labelId
-    let segment = row.querySelector('ion-segment')
-    let value = segment && segment.value !== undefined ? segment.value : ''
+    let value = row.dataset.value || ''
     if (value === 'yes' || value === 'no') {
       labels.push({ label_id: parseInt(labelId, 10), answer: value === 'yes' ? 1 : 0 })
     }
@@ -413,26 +435,43 @@ function Main(attrs: {}, context: DynamicContext) {
                     : 'label-row batch-label-row'
                 }
                 data-label-id={label.id}
+                data-value=""
                 style={depth > 0 ? `--label-depth: ${depth}` : undefined}
               >
                 <span class="label-row--title">{label.title}</span>
-                <ion-segment name={'batch-label-' + label.id} value="">
-                  <ion-segment-button value="">
-                    <ion-label>
-                      <Locale en="Skip" zh_hk="略過" zh_cn="跳过" />
-                    </ion-label>
-                  </ion-segment-button>
-                  <ion-segment-button value="yes">
-                    <ion-label>
-                      <Locale en="Yes" zh_hk="是" zh_cn="是" />
-                    </ion-label>
-                  </ion-segment-button>
-                  <ion-segment-button value="no">
-                    <ion-label>
-                      <Locale en="No" zh_hk="否" zh_cn="否" />
-                    </ion-label>
-                  </ion-segment-button>
-                </ion-segment>
+                <div
+                  class="batch-label-segment"
+                  role="radiogroup"
+                  aria-label={label.title}
+                >
+                  <button
+                    type="button"
+                    class="batch-label-option active"
+                    data-value=""
+                    role="radio"
+                    aria-checked="true"
+                  >
+                    <Locale en="Skip" zh_hk="略過" zh_cn="跳过" />
+                  </button>
+                  <button
+                    type="button"
+                    class="batch-label-option"
+                    data-value="yes"
+                    role="radio"
+                    aria-checked="false"
+                  >
+                    <Locale en="Yes" zh_hk="是" zh_cn="是" />
+                  </button>
+                  <button
+                    type="button"
+                    class="batch-label-option"
+                    data-value="no"
+                    role="radio"
+                    aria-checked="false"
+                  >
+                    <Locale en="No" zh_hk="否" zh_cn="否" />
+                  </button>
+                </div>
               </div>
             ))
           )}
