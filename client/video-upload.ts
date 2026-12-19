@@ -448,20 +448,21 @@ function applyVideoLabelValue(
     )
     if (row) setVideoLabelRowValue(row, rowValue)
   }
-  updateVideoLabelVisibility(elements)
+  updateVideoLabelState(elements)
 }
 
-function updateVideoLabelVisibility(elements: VideoElements) {
+function updateVideoLabelState(elements: VideoElements) {
   let deps: Record<string, number | null> = {}
   try {
     deps = JSON.parse(elements.labelList.dataset.labelDeps || '{}')
   } catch {}
+  let busy = !!state && (state.extracting || state.uploading)
   elements.labelList
     .querySelectorAll<HTMLElement>('.video-batch-label-row')
     .forEach(row => {
       let labelId = row.dataset.labelId
       if (!labelId) return
-      let hiddenByParentNo = false
+      let disabledByParentNo = false
       let visited = new Set<string>()
       let parent = deps[labelId]
       while (parent != null && !visited.has(String(parent))) {
@@ -470,19 +471,29 @@ function updateVideoLabelVisibility(elements: VideoElements) {
           '.video-batch-label-row[data-label-id="' + parent + '"]',
         )
         if (parentRow && parentRow.dataset.value === 'no') {
-          hiddenByParentNo = true
+          disabledByParentNo = true
           break
         }
         parent = deps[String(parent)]
       }
-      if (hiddenByParentNo) {
-        row.hidden = true
+      row.hidden = false
+      row.classList.toggle(
+        'video-batch-label-row--disabled',
+        disabledByParentNo,
+      )
+      if (disabledByParentNo) {
+        row.setAttribute('aria-disabled', 'true')
         if ((row.dataset.value || '') !== '') {
           setVideoLabelRowValue(row, '')
         }
       } else {
-        row.hidden = false
+        row.removeAttribute('aria-disabled')
       }
+      row
+        .querySelectorAll<HTMLButtonElement>('.video-batch-option')
+        .forEach(button => {
+          button.disabled = busy || disabledByParentNo
+        })
     })
   updateVideoLabelSummary(elements)
 }
@@ -706,12 +717,7 @@ function updateControls(elements: VideoElements) {
   elements.cancelBtn.hidden = !state.extracting
   elements.cancelBtn.disabled = !state.extracting || state.cancelExtract
   elements.clearBtn.disabled = busy || state.kept.length === 0
-  elements.labelList
-    .querySelectorAll<HTMLButtonElement>('.video-batch-option')
-    .forEach(button => {
-      button.disabled = busy
-    })
-  updateVideoLabelSummary(elements)
+  updateVideoLabelState(elements)
   let pendingUploads = state.kept.filter(frame => !frame.uploaded).length
   elements.uploadBtn.disabled = busy || pendingUploads === 0
   elements.uploadBtn.textContent = state.uploading

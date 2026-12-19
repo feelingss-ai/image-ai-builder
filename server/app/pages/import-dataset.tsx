@@ -29,6 +29,7 @@ import { NoAccessMessage } from '../components/no-access-message.js'
 import { ReadOnlyNotice } from '../components/read-only-notice.js'
 import { array, id, object, string, values } from 'cast.ts'
 import { orderLabelsByHierarchy } from '../label-order.js'
+import { planBatchLabelAnswers } from '../label-cascade.js'
 
 let pageTitle = (
   <Locale en="Import Dataset" zh_hk="匯入數據集" zh_cn="导入数据集" />
@@ -58,6 +59,13 @@ let style = Style(/* css */ `
   );
   padding-inline-start: 0.5rem;
   border-inline-start: 0.1875rem solid #2563eb;
+}
+#ImportDataset .batch-label-row--disabled {
+  opacity: 0.55;
+}
+#ImportDataset .batch-label-row--disabled .batch-label-option {
+  opacity: 1;
+  cursor: not-allowed;
 }
 #ImportDataset .label-row--title {
   flex: 1 1 8rem;
@@ -155,30 +163,36 @@ function setBatchLabelRowValue(row, value) {
     button.setAttribute('aria-checked', active ? 'true' : 'false');
   }
 }
-function updateBatchChildVisibility() {
+function updateBatchLabelState() {
   document.querySelectorAll('.batch-label-row').forEach(function(row) {
     var labelIdStr = row.dataset.labelId;
     if (!labelIdStr) return;
     var ancestors = getAncestors(labelIdStr);
-    var hiddenByParentNo = false;
+    var disabledByParentNo = false;
     for (var i = 0; i < ancestors.length; i++) {
       var parentRow = document.querySelector('.batch-label-row[data-label-id="' + ancestors[i] + '"]');
       if (parentRow && parentRow.dataset.value === 'no') {
-        hiddenByParentNo = true;
+        disabledByParentNo = true;
         break;
       }
     }
-    if (hiddenByParentNo) {
-      row.hidden = true;
+    row.hidden = false;
+    row.classList.toggle('batch-label-row--disabled', disabledByParentNo);
+    if (disabledByParentNo) {
+      row.setAttribute('aria-disabled', 'true');
       if ((row.dataset.value || '') !== '') setBatchLabelRowValue(row, '');
     } else {
-      row.hidden = false;
+      row.removeAttribute('aria-disabled');
+    }
+    var buttons = row.querySelectorAll('.batch-label-option');
+    for (var j = 0; j < buttons.length; j++) {
+      buttons[j].disabled = disabledByParentNo;
     }
   });
 }
 function setupBatchLabelDepsCascade() {
   var dependentsMap = getBatchDependentsMap();
-  updateBatchChildVisibility();
+  updateBatchLabelState();
   document.addEventListener('click', function(e) {
     var button = e.target && e.target.closest ? e.target.closest('.batch-label-option') : null;
     if (!button || button.disabled) return;
@@ -208,7 +222,7 @@ function setupBatchLabelDepsCascade() {
       }
     }
     setBatchLabelRowValue(row, value);
-    updateBatchChildVisibility();
+    updateBatchLabelState();
   });
 }
 if (document.readyState === 'loading') {
@@ -504,38 +518,6 @@ let applyLabelsParser = object({
   ),
 })
 
-function applyLabelAnswer(options: {
-  image_id: number
-  label_id: number
-  answer: number
-  user_id: number
-  project_id: number
-  conflictMap: Record<number, number[]>
-  visited?: Set<number>
-}) {
-  let { image_id, label_id, answer, user_id, project_id, conflictMap } = options
-  let visited = options.visited || new Set<number>()
-  if (visited.has(label_id)) return
-  visited.add(label_id)
-  let label = proxy.label[label_id]
-  if (!label || label.project_id !== project_id) {
-    throw new Error('label not found')
-  }
-  seedRow(proxy.image_label, { image_id, label_id, user_id }, { answer })
-  if (answer === 1) {
-    if (label.dependency_id) {
-      applyLabelAnswer({ ...options, label_id: label.dependency_id, visited })
-    }
-    for (let conflictId of conflictMap[label_id] || []) {
-      seedRow(
-        proxy.image_label,
-        { image_id, label_id: conflictId, user_id },
-        { answer: 0 },
-      )
-    }
-  }
-}
-
 async function ApplyLabels(context: ExpressContext) {
   let { res } = context
   try {
@@ -546,34 +528,20 @@ async function ApplyLabels(context: ExpressContext) {
     let project_id = project.id!
     let body = getContextFormBody(context)
     let input = applyLabelsParser.parse(body)
-    let conflictMap = getProjectConflictMap(project_id)
-    let answerByLabel = new Map(
-      input.labels.map(item => [item.label_id, item.answer]),
-    )
-    let hasParentNo = (labelId: number): boolean => {
-      let visited = new Set<number>()
-      let current = proxy.label[labelId]?.dependency_id
-      while (current != null && !visited.has(current)) {
-        visited.add(current)
-        if (answerByLabel.get(current) === 0) return true
-        current = proxy.label[current]?.dependency_id
-      }
-      return false
-    }
+    let planned = planBatchLabelAnswers({
+      labels: filter(proxy.label, { project_id }).map(label => ({
+        id: label.id!,
+        dependency_id: label.dependency_id ?? null,
+      })),
+      conflictMap: getProjectConflictMap(project_id),
+      requests: input.labels,
+    })
     for (let image_id of input.image_ids) {
       let image = proxy.image[image_id]
       if (!image || image.project_id !== project_id)
         throw new Error('image not found')
-      for (let { label_id, answer } of input.labels) {
-        if (hasParentNo(label_id)) continue
-        applyLabelAnswer({
-          image_id,
-          label_id,
-          answer,
-          user_id,
-          project_id,
-          conflictMap,
-        })
+      for (let { label_id, answer } of planned) {
+        seedRow(proxy.image_label, { image_id, label_id, user_id }, { answer })
       }
     }
     res.json({ ok: true })

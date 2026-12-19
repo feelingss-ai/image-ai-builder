@@ -43,6 +43,7 @@ import {
   select_project_label,
 } from '../context/project-context.js'
 import { orderLabelsByHierarchy } from '../label-order.js'
+import { planBatchLabelAnswers } from '../label-cascade.js'
 import { mapArray } from '../components/fragment.js'
 import { NoProjectMessage } from '../components/no-project-message.js'
 import { NoAccessMessage } from '../components/no-access-message.js'
@@ -665,6 +666,13 @@ let style = Style(/* css */ `
   );
   padding-inline-start: 0.5rem;
   border-inline-start: 0.1875rem solid #2563eb;
+}
+#UploadImage .video-batch-label-row--disabled {
+  opacity: 0.55;
+}
+#UploadImage .video-batch-label-row--disabled .video-batch-option {
+  opacity: 1;
+  cursor: not-allowed;
 }
 #UploadImage .video-batch-label-title {
   flex: 1 1 8rem;
@@ -1913,38 +1921,6 @@ let applyLabelsParser = object({
   ),
 })
 
-function applyLabelAnswer(options: {
-  image_id: number
-  label_id: number
-  answer: number
-  user_id: number
-  project_id: number
-  conflictMap: Record<number, number[]>
-  visited?: Set<number>
-}) {
-  let { image_id, label_id, answer, user_id, project_id, conflictMap } = options
-  let visited = options.visited || new Set<number>()
-  if (visited.has(label_id)) return
-  visited.add(label_id)
-  let label = proxy.label[label_id]
-  if (!label || label.project_id !== project_id) {
-    throw new Error('label not found')
-  }
-  seedRow(proxy.image_label, { image_id, label_id, user_id }, { answer })
-  if (answer === 1) {
-    if (label.dependency_id) {
-      applyLabelAnswer({ ...options, label_id: label.dependency_id, visited })
-    }
-    for (let conflictId of conflictMap[label_id] || []) {
-      seedRow(
-        proxy.image_label,
-        { image_id, label_id: conflictId, user_id },
-        { answer: 0 },
-      )
-    }
-  }
-}
-
 async function ApplyLabels(context: ExpressContext) {
   try {
     let user = getAuthUser(context)
@@ -1956,35 +1932,21 @@ async function ApplyLabels(context: ExpressContext) {
     requireEditProjectById(user, project_id)
     let body = getContextFormBody(context)
     let input = applyLabelsParser.parse(body)
-    let conflictMap = getProjectConflictMap(project_id)
-    let answerByLabel = new Map(
-      input.labels.map(item => [item.label_id, item.answer]),
-    )
-    let hasParentNo = (labelId: number): boolean => {
-      let visited = new Set<number>()
-      let current = proxy.label[labelId]?.dependency_id
-      while (current != null && !visited.has(current)) {
-        visited.add(current)
-        if (answerByLabel.get(current) === 0) return true
-        current = proxy.label[current]?.dependency_id
-      }
-      return false
-    }
+    let planned = planBatchLabelAnswers({
+      labels: filter(proxy.label, { project_id }).map(label => ({
+        id: label.id!,
+        dependency_id: label.dependency_id ?? null,
+      })),
+      conflictMap: getProjectConflictMap(project_id),
+      requests: input.labels,
+    })
     for (let image_id of input.image_ids) {
       let image = proxy.image[image_id]
       if (!image || image.project_id !== project_id) {
         throw 'image not found'
       }
-      for (let { label_id, answer } of input.labels) {
-        if (hasParentNo(label_id)) continue
-        applyLabelAnswer({
-          image_id,
-          label_id,
-          answer,
-          user_id,
-          project_id,
-          conflictMap,
-        })
+      for (let { label_id, answer } of planned) {
+        seedRow(proxy.image_label, { image_id, label_id, user_id }, { answer })
       }
     }
     return { ok: true }

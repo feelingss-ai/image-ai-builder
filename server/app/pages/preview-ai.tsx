@@ -21,6 +21,8 @@ import { NoAccessMessage } from '../components/no-access-message.js'
 import { ReadOnlyPreviewNotice } from '../components/read-only-preview-notice.js'
 import { ProjectPageBackButton } from '../components/project-page-back-button.js'
 import { object, string } from 'cast.ts'
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
 import { Link, Redirect } from '../components/router.js'
 import { renderError } from '../components/error.js'
 import { getAuthUser } from '../auth/user.js'
@@ -30,6 +32,7 @@ import { proxy } from '../../../db/proxy.js'
 import { Script } from '../components/script.js'
 import { db } from '../../../db/db.js'
 import { loadClientPlugin } from '../../client-plugin.js'
+import { orderLabelsByHierarchy } from '../label-order.js'
 
 let pageTitle = <Locale en="Preview AI" zh_hk="預覽 AI" zh_cn="预览 AI" />
 
@@ -42,6 +45,12 @@ let style = Style(/* css */ `
   background-color: #fff9;
   padding: 0.25rem;
   border-radius: 0.25rem;
+}
+#PreviewAI .label-container--disabled {
+  opacity: 0.45;
+}
+#PreviewAI .label-container--disabled progress {
+  filter: grayscale(1);
 }
 #PreviewAI .label-container progress {
   width: 5rem;
@@ -133,6 +142,33 @@ function showLoading(show) {
   if (el) el.style.display = show ? 'block' : 'none'
 }
 
+function buildModelInfoIndex() {
+  let map = {}
+  for (let info of modelInfos || []) {
+    map[info.id] = info
+  }
+  return map
+}
+
+function shouldRunLabel(modelInfo, predictions, modelInfoById) {
+  if (modelInfo.dependency_id == null) return true
+  let depInfo = modelInfoById[modelInfo.dependency_id]
+  // Missing parent model: treat the dependency as unknown and allow children.
+  if (!depInfo || depInfo.has_model === false) return true
+  let depProb = predictions[modelInfo.dependency_id]
+  return depProb != null && depProb >= 0.5
+}
+
+function setLabelRowDisabled(modelInfo, disabled) {
+  let row = document.getElementById('label-row-' + modelInfo.id)
+  if (row) {
+    row.classList.toggle('label-container--disabled', disabled)
+    row.setAttribute('aria-disabled', disabled ? 'true' : 'false')
+  }
+  let progress = document.getElementById('label-' + modelInfo.id)
+  if (progress) progress.disabled = disabled
+}
+
 document.querySelector('#webcamOutput').hidden = true;
 document.querySelector('#image').hidden = true;
 
@@ -176,17 +212,25 @@ document.querySelector('#previewPhotoInput').onchange = async function(event) {
       const embedding = await imageToEmbedding(tf, baseModel, img);
 
       let predictions = {};
+      let modelInfoById = buildModelInfoIndex();
       for (let modelInfo of modelInfos) {
-        if (modelInfo.dependency_id != null) {
-          let depProb = predictions[modelInfo.dependency_id];
-          if (depProb == null || depProb < 0.5) {
-            let labelEl = document.querySelector('#label-' + modelInfo.id);
-            if (labelEl) labelEl.value = 0;
-            continue;
-          }
+        if (!shouldRunLabel(modelInfo, predictions, modelInfoById)) {
+          setLabelRowDisabled(modelInfo, true);
+          predictions[modelInfo.id] = 0;
+          let labelEl = document.querySelector('#label-' + modelInfo.id);
+          if (labelEl) labelEl.value = 0;
+          continue;
+        }
+        setLabelRowDisabled(modelInfo, false);
+        if (modelInfo.has_model === false) {
+          predictions[modelInfo.id] = 0;
+          let labelEl = document.querySelector('#label-' + modelInfo.id);
+          if (labelEl) labelEl.value = 0;
+          continue;
         }
         let model = await loadLabelModel(modelInfo.path);
         if (!model) {
+          predictions[modelInfo.id] = 0;
           let labelEl = document.querySelector('#label-' + modelInfo.id);
           if (labelEl) labelEl.value = 0;
           continue;
@@ -229,23 +273,13 @@ async function startRealtimeDetection() {
     let tf = await loadTF()
     let baseModel = await loadBaseModel()
 
-    // Make sure models are loaded
-    const models = {};
-    for (let modelInfo of modelInfos) {
-      let model = await loadLabelModel(modelInfo.path)
-      if (!model) {
-        if (typeof showToast === 'function') showToast('Model not found. Please train AI first.', 'warning')
-        stopWebcam()
-        showLoading(false)
-        return
-      }
-      models[modelInfo.id] = model
-    }
     showLoading(false)
 
     const video = document.querySelector('video');
 
+    const models = {};
     let predictions = {};
+    let modelInfoById = buildModelInfoIndex();
     async function detectLoop() {
       if (video.readyState < 2) {
         detectionLoopHandle = requestAnimationFrame(detectLoop);
@@ -264,15 +298,29 @@ async function startRealtimeDetection() {
             stopWebcam();
             return;
           }
-          if (modelInfo.dependency_id != null) {
-            let depProb = predictions[modelInfo.dependency_id];
-            if (depProb == null || depProb < 0.5) {
+          if (!shouldRunLabel(modelInfo, predictions, modelInfoById)) {
+            setLabelRowDisabled(modelInfo, true);
+            predictions[modelInfo.id] = 0;
+            if (shouldUpdateProgress) labelEl.value = 0;
+            continue;
+          }
+          setLabelRowDisabled(modelInfo, false);
+          if (modelInfo.has_model === false) {
+            predictions[modelInfo.id] = 0;
+            if (shouldUpdateProgress) labelEl.value = 0;
+            continue;
+          }
+          let model = models[modelInfo.id];
+          if (!model) {
+            model = await loadLabelModel(modelInfo.path);
+            if (model) {
+              models[modelInfo.id] = model;
+            } else {
+              predictions[modelInfo.id] = 0;
               if (shouldUpdateProgress) labelEl.value = 0;
               continue;
             }
           }
-          const model = models[modelInfo.id];
-          if (!model) continue;
           const prediction = model.predict(embedding);
           // Apply softmax since the output layer uses 'linear' activation
           const softmax = tf.softmax(prediction);
@@ -452,27 +500,36 @@ function PreviewScript(attrs: {}, context: DynamicContext) {
 
 let select_project_label = db.prepare<
   { project_id: number },
-  { id: number; dependency_id: null | number }
+  { id: number; dependency_id: null | number; display_order: null | number }
 >(/* sql */ `
 select
   id
 , dependency_id
+, display_order
 from label
 where project_id = :project_id
 order by display_order asc
 `)
 
-function getModels(
-  context: DynamicContext,
-): { path: string; id: number; dependency_id: null | number }[] {
+function getModels(context: DynamicContext): {
+  path: string
+  id: number
+  dependency_id: null | number
+  has_model: boolean
+}[] {
   let project = getContextProject(context)
   if (!project) return []
   let project_id = project.id!
-  return select_project_label.all({ project_id }).map(label => ({
-    path: `project-${project_id}/best/label-${label.id}`,
-    id: label.id,
-    dependency_id: label.dependency_id,
-  }))
+  let labels = select_project_label.all({ project_id })
+  return orderLabelsByHierarchy(labels).map(({ label }) => {
+    let path = `project-${project_id}/best/label-${label.id}`
+    return {
+      path,
+      id: label.id,
+      dependency_id: label.dependency_id ?? null,
+      has_model: existsSync(join('saved_models', path, 'model.json')),
+    }
+  })
 }
 
 function Main(attrs: {}, context: DynamicContext) {
@@ -501,9 +558,7 @@ function Main(attrs: {}, context: DynamicContext) {
   let canEdit = canEditProject(user, project)
   let project_id = project.id!
   let labels = filter(proxy.label, { project_id })
-  let sortedLabels = [...labels].sort(
-    (a, b) => (a.display_order ?? 999999) - (b.display_order ?? 999999),
-  )
+  let sortedLabels = orderLabelsByHierarchy(labels).map(({ label }) => label)
   return (
     <>
       {canEdit ? null : <ReadOnlyPreviewNotice />}
@@ -570,7 +625,11 @@ function Main(attrs: {}, context: DynamicContext) {
         {/* labels - same project-scoped list as modelInfos so progress ids match */}
         <div style="position: absolute; right: 0; top: 0; display: flex; flex-direction: column; gap: 0.5rem; max-width: 40%;">
           {mapArray(sortedLabels, label => (
-            <div class="label-container">
+            <div
+              id={'label-row-' + label.id}
+              class="label-container"
+              aria-disabled="false"
+            >
               <div class="class-label">{label.title}</div>
               <progress id={'label-' + label.id} value="0" max="100"></progress>
             </div>
