@@ -18,7 +18,7 @@ import {
 } from '../context/project-context.js'
 import { NoProjectMessage } from '../components/no-project-message.js'
 import { NoAccessMessage } from '../components/no-access-message.js'
-import { ReadOnlyNotice } from '../components/read-only-notice.js'
+import { ReadOnlyPreviewNotice } from '../components/read-only-preview-notice.js'
 import { ProjectPageBackButton } from '../components/project-page-back-button.js'
 import { object, string } from 'cast.ts'
 import { Link, Redirect } from '../components/router.js'
@@ -476,10 +476,12 @@ function getModels(
 }
 
 function Main(attrs: {}, context: DynamicContext) {
+  let project = getContextProject(context)
+  if (!project) return <NoProjectMessage />
   let user = getAuthUser(context)
-  if (!user) {
-    return (
-      <>
+  if (!canViewProject(user, project)) {
+    if (!user) {
+      return (
         <div style="margin: auto; width: fit-content; text-align: center;">
           <p class="ion-padding ion-margin error">
             <Locale
@@ -492,13 +494,11 @@ function Main(attrs: {}, context: DynamicContext) {
             <Locale en="Login" zh_hk="登入" zh_cn="登录" />
           </IonButton>
         </div>
-      </>
-    )
+      )
+    }
+    return <NoAccessMessage />
   }
-  let project = getContextProject(context)
-  if (!project) return <NoProjectMessage />
-  if (!canViewProject(user, project)) return <NoAccessMessage />
-  if (!canEditProject(user, project)) return <ReadOnlyNotice />
+  let canEdit = canEditProject(user, project)
   let project_id = project.id!
   let labels = filter(proxy.label, { project_id })
   let sortedLabels = [...labels].sort(
@@ -506,6 +506,7 @@ function Main(attrs: {}, context: DynamicContext) {
   )
   return (
     <>
+      {canEdit ? null : <ReadOnlyPreviewNotice />}
       <div style="padding: 30px; display: flex; justify-content: center; margin-bottom: 1rem;">
         <div style="display: flex; flex-direction: row; gap: 0.5rem; align-items: center;">
           <ion-button onclick="pickPreviewPhoto()">

@@ -24,6 +24,7 @@ import { getLabelAnswerStats } from '../context/project-stats.js'
 import { StatsChart, statsChartStyle } from '../components/stats-chart.js'
 import { getDisplayName } from './profile.js'
 import { title, apiEndpointTitle } from '../../config.js'
+import { hasTrainedClassificationModel } from '../model-availability.js'
 import {
   buildDatasetZip,
   getProjectImages,
@@ -68,6 +69,20 @@ let style = Style(/* css */ `
   text-decoration: none;
 }
 .public-dataset-download:hover {
+  opacity: 0.9;
+}
+.public-dataset-preview {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.85rem;
+  padding: 4px 12px;
+  border-radius: 10px;
+  background: var(--ion-color-success, #2dd36f);
+  color: white;
+  text-decoration: none;
+}
+.public-dataset-preview:hover {
   opacity: 0.9;
 }
 .public-dataset-meta {
@@ -164,6 +179,10 @@ function Main(attrs: {}, context: DynamicContext) {
   let sortedLabels = [...labels].sort(
     (a, b) => (a.display_order ?? 999999) - (b.display_order ?? 999999),
   )
+  let hasClassificationModel = hasTrainedClassificationModel(
+    project_id,
+    labels.flatMap(label => (label.id == null ? [] : [label.id])),
+  )
 
   let latestFilenames = select_public_sample_images
     .all({ project_id, limit: 12 })
@@ -190,6 +209,19 @@ function Main(attrs: {}, context: DynamicContext) {
           >
             <ion-icon name="download-outline"></ion-icon>{' '}
             <Locale en="Download" zh_hk="下載" zh_cn="下载" />
+          </a>
+        ) : null}
+        {hasClassificationModel ? (
+          <a
+            class="public-dataset-preview"
+            href={`/preview-ai?project=${project_id}`}
+          >
+            <ion-icon name="sparkles-outline"></ion-icon>{' '}
+            <Locale
+              en="Try AI Model"
+              zh_hk="試用 AI 模型"
+              zh_cn="试用 AI 模型"
+            />
           </a>
         ) : null}
         {user?.is_admin && project.is_public ? (
