@@ -80,9 +80,10 @@ else
     set -x
     cd $root_dir
     mkdir -p data
-    pnpm i -r
+    pnpm i
     $rebuild_cmd
     cd db
+    pnpm i
     $rebuild_cmd
     npm run setup
     $pm2_cmd
