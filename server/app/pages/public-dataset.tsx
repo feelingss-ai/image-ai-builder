@@ -21,6 +21,7 @@ import {
   getContextProject,
 } from '../context/project-context.js'
 import { getLabelAnswerStats } from '../context/project-stats.js'
+import { orderLabelsByHierarchy } from '../label-order.js'
 import { StatsChart, statsChartStyle } from '../components/stats-chart.js'
 import { getDisplayName } from './profile.js'
 import { title, apiEndpointTitle } from '../../config.js'
@@ -115,6 +116,15 @@ let style = Style(/* css */ `
   gap: 8px;
   padding: 0.5rem 1rem;
 }
+.public-dataset-label-card--child {
+  margin-inline-start: calc(0.5rem + var(--label-depth, 1) * 1.25rem);
+  border-inline-start: 0.1875rem solid var(--ion-color-primary, #3880ff);
+}
+.public-dataset-label-samples--child {
+  margin-inline-start: calc(var(--label-depth, 1) * 1.25rem);
+  padding-inline-start: 0.5rem;
+  border-inline-start: 0.1875rem solid var(--ion-color-primary, #3880ff);
+}
 .public-dataset-images img {
   width: 100%;
   aspect-ratio: 1;
@@ -186,9 +196,7 @@ function Main(attrs: {}, context: DynamicContext) {
   let labels = filter_labels.all({ project_id })
   let image_count = count_images.get({ project_id }) ?? 0
   let labelStats = getLabelAnswerStats(project_id, labels)
-  let sortedLabels = [...labels].sort(
-    (a, b) => (a.display_order ?? 999999) - (b.display_order ?? 999999),
-  )
+  let sortedLabels = orderLabelsByHierarchy(labels)
   let hasClassificationModel = hasTrainedClassificationModel(
     project_id,
     labels.flatMap(label => (label.id == null ? [] : [label.id])),
@@ -285,7 +293,7 @@ function Main(attrs: {}, context: DynamicContext) {
           <Locale en="No labels yet" zh_hk="還沒有標籤" zh_cn="还没有标签" />
         </p>
       ) : (
-        mapArray(sortedLabels, label => {
+        mapArray(sortedLabels, ({ label, depth }) => {
           let label_id = label.id!
           let stats = labelStats.get(label_id) || {
             yes: 0,
@@ -293,7 +301,14 @@ function Main(attrs: {}, context: DynamicContext) {
             unknown: 0,
           }
           return (
-            <ion-card>
+            <ion-card
+              class={
+                depth > 0
+                  ? 'public-dataset-label-card public-dataset-label-card--child'
+                  : 'public-dataset-label-card'
+              }
+              style={`--label-depth: ${depth}`}
+            >
               <ion-card-content>
                 <div class="stats-label">
                   <span>{label.title}</span>
@@ -315,13 +330,20 @@ function Main(attrs: {}, context: DynamicContext) {
       </h3>
       {sortedLabels.length === 0
         ? null
-        : mapArray(sortedLabels, label => {
+        : mapArray(sortedLabels, ({ label, depth }) => {
             let label_id = label.id!
             let samples = select_public_label_samples
               .all({ label_id, project_id, limit: 4 })
               .map(row => row.filename)
             return (
-              <div>
+              <div
+                class={
+                  depth > 0
+                    ? 'public-dataset-label-samples public-dataset-label-samples--child'
+                    : 'public-dataset-label-samples'
+                }
+                style={`--label-depth: ${depth}`}
+              >
                 <p class="public-dataset-meta">{label.title}</p>
                 <ImageGrid filenames={samples} />
               </div>
