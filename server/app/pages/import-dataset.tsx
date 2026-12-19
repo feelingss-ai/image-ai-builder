@@ -28,6 +28,7 @@ import { NoProjectMessage } from '../components/no-project-message.js'
 import { NoAccessMessage } from '../components/no-access-message.js'
 import { ReadOnlyNotice } from '../components/read-only-notice.js'
 import { array, id, object, string, values } from 'cast.ts'
+import { orderLabelsByHierarchy } from '../label-order.js'
 
 let pageTitle = (
   <Locale en="Import Dataset" zh_hk="匯入數據集" zh_cn="导入数据集" />
@@ -43,14 +44,32 @@ let style = Style(/* css */ `
   align-items: stretch;
   gap: 0.5rem;
   margin-bottom: 1rem;
+  min-width: 0;
+  box-sizing: border-box;
+}
+#ImportDataset .label-row--child {
+  margin-inline-start: min(
+    calc(0.5rem + var(--label-depth, 1) * 0.75rem),
+    2.5rem
+  );
+  padding-inline-start: 0.5rem;
+  border-inline-start: 0.1875rem solid #2563eb;
 }
 #ImportDataset .label-row--title {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
   font-weight: 500;
+  line-height: 1.35;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 #ImportDataset .label-row ion-segment {
   flex: 0 0 auto;
   width: 100%;
   max-width: 20rem;
+  min-width: 0;
+  box-sizing: border-box;
 }
 `)
 
@@ -293,21 +312,20 @@ function Main(attrs: {}, context: DynamicContext) {
     )
   }
   let labels = filter(proxy.label, { project_id })
-  let sortedLabels = [...labels].sort(
-    (a, b) => (a.display_order ?? 999999) - (b.display_order ?? 999999),
-  )
+  let orderedLabels = orderLabelsByHierarchy(labels)
   let labelDeps: Record<string, number | null> = {}
-  for (let l of sortedLabels) {
-    if (l.id != null) labelDeps[String(l.id)] = l.dependency_id ?? null
+  for (let { label } of orderedLabels) {
+    if (label.id != null)
+      labelDeps[String(label.id)] = label.dependency_id ?? null
   }
   return (
     <>
-      {sortedLabels.length > 0 && (
+      {orderedLabels.length > 0 && (
         <script>
           {'window.batchLabelDeps = ' + JSON.stringify(labelDeps)}
         </script>
       )}
-      {sortedLabels.length > 0 && (
+      {orderedLabels.length > 0 && (
         <script>
           {'window.labelConflicts = ' +
             JSON.stringify(getProjectConflictMap(project_id))}
@@ -346,7 +364,7 @@ function Main(attrs: {}, context: DynamicContext) {
               zh_cn="为每个标签选择「是」或「否」（应用于本批全部图片）"
             />
           </h3>
-          {sortedLabels.length === 0 ? (
+          {orderedLabels.length === 0 ? (
             <p class="ion-text-secondary">
               <Locale
                 en="No labels yet. Add labels in Manage Labels first."
@@ -355,9 +373,17 @@ function Main(attrs: {}, context: DynamicContext) {
               />
             </p>
           ) : (
-            mapArray(sortedLabels, label => (
-              <div class="label-row batch-label-row" data-label-id={label.id}>
-                <span class="label-row--title">{label.title}</span>
+            mapArray(orderedLabels, ({ label, depth, treePrefix }) => (
+              <div
+                class={
+                  depth > 0
+                    ? 'label-row batch-label-row label-row--child'
+                    : 'label-row batch-label-row'
+                }
+                data-label-id={label.id}
+                style={depth > 0 ? `--label-depth: ${depth}` : undefined}
+              >
+                <span class="label-row--title">{treePrefix + label.title}</span>
                 <ion-segment name={'batch-label-' + label.id} value="">
                   <ion-segment-button value="">
                     <ion-label>
@@ -407,6 +433,38 @@ let applyLabelsParser = object({
   ),
 })
 
+function applyLabelAnswer(options: {
+  image_id: number
+  label_id: number
+  answer: number
+  user_id: number
+  project_id: number
+  conflictMap: Record<number, number[]>
+  visited?: Set<number>
+}) {
+  let { image_id, label_id, answer, user_id, project_id, conflictMap } = options
+  let visited = options.visited || new Set<number>()
+  if (visited.has(label_id)) return
+  visited.add(label_id)
+  let label = proxy.label[label_id]
+  if (!label || label.project_id !== project_id) {
+    throw new Error('label not found')
+  }
+  seedRow(proxy.image_label, { image_id, label_id, user_id }, { answer })
+  if (answer === 1) {
+    if (label.dependency_id) {
+      applyLabelAnswer({ ...options, label_id: label.dependency_id, visited })
+    }
+    for (let conflictId of conflictMap[label_id] || []) {
+      seedRow(
+        proxy.image_label,
+        { image_id, label_id: conflictId, user_id },
+        { answer: 0 },
+      )
+    }
+  }
+}
+
 async function ApplyLabels(context: ExpressContext) {
   let { res } = context
   try {
@@ -417,15 +475,20 @@ async function ApplyLabels(context: ExpressContext) {
     let project_id = project.id!
     let body = getContextFormBody(context)
     let input = applyLabelsParser.parse(body)
+    let conflictMap = getProjectConflictMap(project_id)
     for (let image_id of input.image_ids) {
       let image = proxy.image[image_id]
       if (!image || image.project_id !== project_id)
         throw new Error('image not found')
       for (let { label_id, answer } of input.labels) {
-        let label = proxy.label[label_id]
-        if (!label || label.project_id !== project_id)
-          throw new Error('label not found')
-        seedRow(proxy.image_label, { image_id, label_id, user_id }, { answer })
+        applyLabelAnswer({
+          image_id,
+          label_id,
+          answer,
+          user_id,
+          project_id,
+          conflictMap,
+        })
       }
     }
     res.json({ ok: true })
